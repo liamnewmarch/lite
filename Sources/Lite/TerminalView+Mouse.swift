@@ -191,6 +191,7 @@ extension TerminalView: NSMenuItemValidation {
 
     @objc func paste(_ sender: Any?) {
         guard let session, let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return }
+        keyboardWillPaste()
         send(KeyEncoder.paste(text, bracketed: session.modes.bracketedPaste))
     }
 

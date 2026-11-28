@@ -62,6 +62,9 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
             m.mouseReporting = mouse != .off
             m.mouseDrag = mouse.sendButtonTracking()
             m.mouseMotion = mouse.sendMotionEvent()
+            m.kittyKeyboardFlags = terminal.keyboardEnhancementFlags.rawValue
+            m.applicationKeypad = terminal.liteApplicationKeypad
+            m.backarrowKeyMode = terminal.backarrowKeyMode
             return m
         }
     }

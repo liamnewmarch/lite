@@ -6,6 +6,9 @@
 // `setViewYDisp`); these wrappers expose the same operations.
 
 extension Terminal {
+    /// DECKPAM (internal upstream), for the keyboard router's modes.
+    public var liteApplicationKeypad: Bool { applicationKeypad }
+
     /// Viewport position, in rows.
     /// - offset: how far the view is scrolled back from the live screen (0 = live).
     /// - maxOffset: rows of scrollback available (0 on the alternate screen).

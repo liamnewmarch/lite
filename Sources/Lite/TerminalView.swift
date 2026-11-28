@@ -51,6 +51,12 @@ final class TerminalView: NSView {
     /// User key bindings (`keybind` in the config); checked before anything else.
     var keyBindings: [KeyBinding] = []
 
+    /// SwiftTerm's `TerminalKeyboardRouter` (see TerminalView+Keyboard.swift), kept
+    /// untyped so this file doesn't import SwiftTerm.
+    var keyboardRouterStorage: AnyObject?
+    /// `--key-test` only: receives what would be sent to the program, instead.
+    var sendObserver: (([UInt8]) -> Void)?
+
     /// The terminal font at its point size; re-rasterised per display scale.
     private(set) var font: CTFont
 
@@ -123,10 +129,12 @@ final class TerminalView: NSView {
         for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
             windowObservers.append(NotificationCenter.default.addObserver(
                 forName: name, object: window, queue: .main
-            ) { [weak self] _ in
+            ) { [weak self] note in
+                let resigned = note.name == NSWindow.didResignKeyNotification
                 MainActor.assumeIsolated {
                     self?.blinkOn = true
                     self?.setNeedsRender()
+                    if resigned { self?.keyboardFocusLost() }
                 }
             })
         }

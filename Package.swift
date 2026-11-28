@@ -9,7 +9,8 @@ let package = Package(
     platforms: [.macOS("27.0")],
     targets: [
         // SwiftTerm (MIT, Miguel de Icaza): the VT parser + screen state only; its views are
-        // never used, and only Sources/TermCore/SwiftTermEngine.swift imports it.
+        // never used. Imported only by Sources/TermCore/SwiftTermEngine.swift (the engine) and
+        // Sources/Lite/TerminalView+Keyboard.swift (its keyboard router).
         // Built from the submodule with this manifest rather than upstream's, which would
         // pull in swift-png, swift-argument-parser and swift-docc-plugin (none used on macOS).
         // Sources/SwiftTermBridge is Lite's own, compiled into the module (by the plugin,
@@ -57,7 +58,8 @@ let package = Package(
 
         .executableTarget(
             name: "Lite",
-            dependencies: ["TermCore", "TermRender"],
+            // SwiftTerm here only for its keyboard router (TerminalView+Keyboard.swift).
+            dependencies: ["TermCore", "TermRender", "SwiftTerm"],
             path: "Sources/Lite",
             linkerSettings: [.linkedFramework("AppKit")]
         ),

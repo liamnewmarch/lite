@@ -9,6 +9,8 @@ setvbuf(stdout, nil, _IOLBF, 0)
 
 // `--snapshot out.png`: render the test card offscreen and exit (no window).
 Snapshot.runIfRequested()
+// `--key-test`: print what keys send (legacy and kitty protocol) and exit.
+KeyTest.runIfRequested()
 
 // Top-level code in main.swift runs on the main actor in Swift 6.
 // NSApplication.delegate is weak, so we keep a strong reference here.

@@ -1,45 +1,128 @@
 import AppKit
+import SwiftTerm
 import TermCore
 
 /// Keyboard input.
 ///
-/// Two paths:
-/// 1. Keys with a fixed terminal encoding (arrows, F-keys, Return, Ctrl-combos,
-///    Option-as-Meta…) are encoded directly by `KeyEncoder`.
-/// 2. Everything else goes through `interpretKeyEvents`, i.e. the macOS text
-///    input system, which calls back into the `NSTextInputClient` methods below.
-///    That's what makes input methods (Chinese/Japanese/Korean), dead keys
-///    (Option-E then E = é) and the emoji picker work.
+/// Keys go to SwiftTerm's `TerminalKeyboardRouter`, which turns AppKit key events
+/// into what the program expects: legacy xterm sequences, or the kitty keyboard
+/// protocol once the program enables it (`CSI > flags u`; e.g. Claude Code, so
+/// Shift-Enter is distinct from Enter). It also handles Option as Meta (per side),
+/// Option-arrow word movement, key repeat/release and modifier-only reports.
 ///
-/// While a composition is in progress (`markedText` non-empty) *every* key goes to
-/// the input system, so e.g. Return confirms a candidate instead of reaching the shell.
-extension TerminalView: @MainActor NSTextInputClient {
+/// Text goes through `interpretKeyEvents`, i.e. the macOS text input system, which
+/// calls back into the `NSTextInputClient` methods below (and they into the router).
+/// That's what makes input methods (Chinese/Japanese/Korean), dead keys (Option-E
+/// then E = é) and the emoji picker work.
+///
+/// The user's key bindings (`keybind`) are checked before the router.
+///
+/// SwiftTerm is imported here only for the router; the engine stays behind
+/// `TerminalEngine`. (Our `TerminalView` shadows SwiftTerm's view of the same name.)
+extension TerminalView: @MainActor NSTextInputClient, @MainActor TerminalKeyboardHost {
+    /// Created on first use; stored untyped in TerminalView.swift, which doesn't
+    /// import SwiftTerm.
+    private var router: TerminalKeyboardRouter {
+        if let r = keyboardRouterStorage as? TerminalKeyboardRouter { return r }
+        let r = TerminalKeyboardRouter(host: self)
+        keyboardRouterStorage = r
+        return r
+    }
+
     override func keyDown(with event: NSEvent) {
-        guard session != nil else { return }
-        if hasMarkedText() {
-            interpretKeyEvents([event])
+        guard let session else { return }
+        if !hasMarkedText(), let binding = keyBinding(for: event) {
+            send(binding.bytes(modes: session.modes))
             return
         }
-        if let binding = keyBinding(for: event) {
-            send(binding.bytes(modes: session!.modes))
-            return
-        }
-        if let bytes = directEncoding(for: event) {
-            send(bytes)
-            return
-        }
-        interpretKeyEvents([event])
+        router.keyDown(event)
+    }
+
+    override func keyUp(with event: NSEvent) {
+        router.keyUp(event)
+        super.keyUp(with: event)
+    }
+
+    override func flagsChanged(with event: NSEvent) {
+        router.flagsChanged(event)
+        super.flagsChanged(with: event)
     }
 
     /// Cmd shortcuts reach views (via this) before the main menu, so a binding like
     /// Cmd-A → Ctrl-A wins over Select All. Unbound keys fall through to the menu.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard window?.firstResponder === self, !hasMarkedText(), let session,
-              let binding = keyBinding(for: event) else {
+        guard window?.firstResponder === self, !hasMarkedText(), let session else {
             return super.performKeyEquivalent(with: event)
         }
-        send(binding.bytes(modes: session.modes))
-        return true
+        if let binding = keyBinding(for: event) {
+            send(binding.bytes(modes: session.modes))
+            return true
+        }
+        return router.performKeyEquivalent(event) || super.performKeyEquivalent(with: event)
+    }
+
+    /// Releases can't be reported for keys still down when focus moves away.
+    func keyboardFocusLost() { router.focusLost() }
+
+    /// Called before pasting: a paste isn't a key press.
+    func keyboardWillPaste() { router.textWillBePasted() }
+
+    // MARK: - TerminalKeyboardHost
+
+    var keyboardModes: TerminalKeyboardModes {
+        let m = session?.modes ?? TerminalModes()
+        return TerminalKeyboardModes(kittyFlags: KittyKeyboardFlags(rawValue: m.kittyKeyboardFlags),
+                                     applicationCursor: m.applicationCursor,
+                                     applicationKeypad: m.applicationKeypad,
+                                     backarrowKeyMode: m.backarrowKeyMode)
+    }
+
+    /// From `option-as-meta`. The router's Option-Cmd-O toggle is ignored: the
+    /// config owns this setting.
+    var optionAsMetaKey: Bool {
+        get { optionAsMeta != .none }
+        set {}
+    }
+
+    var optionAsMetaSide: OptionMetaSide {
+        switch optionAsMeta {
+        case .left: .left
+        case .right: .right
+        case .both, .none: .both
+        }
+    }
+
+    /// Option still acts as Alt on keys that compose nothing (arrows, Return, F-keys…),
+    /// so Option-Return sends ESC CR (a newline in Claude Code) even when Option
+    /// composes characters, as before.
+    var optionAsMetaKeyForFunctionalKeys: Bool { true }
+
+    var backspaceSendsControlH: Bool { false }
+    /// Cmd shortcuts always go to the menu (or to `keybind`), never to the program.
+    var shouldSendCommandKeyToTerminal: ((NSEvent) -> Bool)? { nil }
+    /// No bidirectional text support, so arrows are never swapped.
+    var swapsHorizontalArrowKeys: Bool { false }
+
+    func keyboardRouterKeyDown(_ event: NSEvent) {}
+
+    func keyboardRouter(send event: TerminalKeyEvent, bytes: [UInt8]) { send(bytes) }
+
+    func keyboardRouter(send bytes: [UInt8]) { send(bytes) }
+
+    func keyboardRouter(sendText text: String) { send(Array(text.utf8)) }
+
+    /// Unmodified Page Up/Down: on the alternate screen (less, vim…) the program gets
+    /// the key; otherwise the view scrolls by a page, like Terminal.app.
+    func keyboardRouterScrollPage(up: Bool) {
+        guard let session else { return }
+        if session.modes.alternateScreen {
+            send(KeyEncoder.encode(up ? .pageUp : .pageDown, modes: session.modes))
+            return
+        }
+        let engine = session.engine
+        let page = max(1, (geometry?.rows ?? 2) - 1)
+        engine.scrollViewport(toOffset: engine.viewport.offset + (up ? page : -page))
+        setNeedsRender()
     }
 
     // MARK: - Key bindings
@@ -68,6 +151,7 @@ extension TerminalView: @MainActor NSTextInputClient {
     /// Sends input to the program: snaps the view back to the live screen and
     /// restarts the cursor blink, like every terminal.
     func send(_ bytes: [UInt8]) {
+        if let sendObserver { sendObserver(bytes); return }
         guard let session, !bytes.isEmpty else { return }
         if session.engine.viewport.offset > 0 {
             session.engine.scrollViewport(toOffset: 0)
@@ -76,37 +160,6 @@ extension TerminalView: @MainActor NSTextInputClient {
         resetBlink()
         session.write(bytes)
         NSCursor.setHiddenUntilMouseMoves(true)
-    }
-
-    // MARK: - Direct encoding
-
-    private func directEncoding(for event: NSEvent) -> [UInt8]? {
-        guard let session else { return nil }
-        let flags = event.modifierFlags
-        let modes = session.modes
-        let metaOption = flags.contains(.option) && optionIsMeta(event)
-
-        var mods: KeyEncoder.Modifiers = []
-        if flags.contains(.shift) { mods.insert(.shift) }
-        if flags.contains(.control) { mods.insert(.control) }
-
-        // Special keys: Option always counts as Alt here (there's nothing to compose).
-        if let key = specialKey(event) {
-            if flags.contains(.option) { mods.insert(.option) }
-            return KeyEncoder.encode(key, modifiers: mods, modes: modes)
-        }
-
-        // Ctrl-letter etc. → control byte (plus ESC if Option is Meta).
-        if flags.contains(.control), let base = event.charactersIgnoringModifiers,
-           let byte = KeyEncoder.controlByte(for: base) {
-            return (metaOption ? [0x1B] : []) + [byte]
-        }
-
-        // Option-as-Meta: ESC + the unmodified character (Shift still applies).
-        if metaOption, let base = event.charactersIgnoringModifiers, !base.isEmpty {
-            return KeyEncoder.encode(.text(base), modifiers: .option, modes: modes)
-        }
-        return nil // plain text → input system
     }
 
     private func specialKey(_ event: NSEvent) -> KeyEncoder.Key? {
@@ -142,19 +195,6 @@ extension TerminalView: @MainActor NSTextInputClient {
         }
     }
 
-    /// Whether the Option key held for this event acts as Meta. The device-specific
-    /// bits in `modifierFlags` (from IOKit's NX_DEVICE*ALTKEYMASK) tell left from right.
-    private func optionIsMeta(_ event: NSEvent) -> Bool {
-        let raw = event.modifierFlags.rawValue
-        let left = raw & 0x20 != 0, right = raw & 0x40 != 0
-        switch optionAsMeta {
-        case .none: return false
-        case .both: return true
-        case .left: return left
-        case .right: return right
-        }
-    }
-
     // MARK: - NSTextInputClient
 
     func insertText(_ string: Any, replacementRange: NSRange) {
@@ -163,16 +203,18 @@ extension TerminalView: @MainActor NSTextInputClient {
         markedText = ""
         if hadMarked { setNeedsRender() }
         guard !text.isEmpty else { return }
-        send(KeyEncoder.encode(.text(text), modes: session?.modes ?? TerminalModes()))
+        router.insertText(text) // ends any composition; encodes for the kitty protocol if on
     }
 
     func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
         markedText = (string as? NSAttributedString)?.string ?? (string as? String) ?? ""
+        router.markedTextChanged(composing: !markedText.isEmpty)
         setNeedsRender()
     }
 
     func unmarkText() {
         markedText = ""
+        router.markedTextChanged(composing: false)
         setNeedsRender()
     }
 
@@ -195,23 +237,9 @@ extension TerminalView: @MainActor NSTextInputClient {
         screenRect(col: grid.cursor.col, row: grid.cursor.row)
     }
 
-    /// Commands the input system produces for keys it doesn't turn into text. Most
-    /// are already handled by `directEncoding`; this covers the rest without beeping.
+    /// Commands the input system produces for keys it doesn't turn into text
+    /// (Return, Backspace, arrows…); the router sends the matching key.
     override func doCommand(by selector: Selector) {
-        let modes = session?.modes ?? TerminalModes()
-        switch selector {
-        case #selector(insertNewline(_:)), #selector(insertLineBreak(_:)):
-            send(KeyEncoder.encode(.enter, modes: modes))
-        case #selector(insertTab(_:)):
-            send(KeyEncoder.encode(.tab, modes: modes))
-        case #selector(insertBacktab(_:)):
-            send(KeyEncoder.encode(.backtab, modes: modes))
-        case #selector(deleteBackward(_:)):
-            send(KeyEncoder.encode(.backspace, modes: modes))
-        case #selector(cancelOperation(_:)):
-            send(KeyEncoder.encode(.escape, modes: modes))
-        default:
-            break
-        }
+        router.doCommand(selector)
     }
 }

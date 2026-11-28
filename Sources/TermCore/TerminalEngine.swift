@@ -102,6 +102,14 @@ public struct TerminalModes: Sendable, Equatable {
     public var mouseDrag = false
     /// …including motion with no button held.
     public var mouseMotion = false
+    /// Kitty keyboard protocol flags the program enabled (`CSI > flags u`); 0 = legacy keys.
+    /// Bits: 1 disambiguate, 2 report events, 4 report alternates, 8 report all keys,
+    /// 16 report text.
+    public var kittyKeyboardFlags = 0
+    /// DECKPAM: the keypad sends application sequences.
+    public var applicationKeypad = false
+    /// DECBKM: Backspace sends BS (Ctrl-H) instead of DEL.
+    public var backarrowKeyMode = false
 
     public init() {}
 }
