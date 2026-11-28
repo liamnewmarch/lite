@@ -195,6 +195,41 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
         }
     }
 
+    // MARK: - Keys
+
+    public func kittyEncodedKey(_ chord: KeyChord) -> [UInt8]? {
+        let key: LiteKittyKey
+        switch chord.key {
+        case .character(let c):
+            guard let scalar = c.unicodeScalars.first else { return nil }
+            key = .character(scalar)
+        case .special(let k):
+            switch k {
+            case .enter: key = .enter
+            case .tab: key = .tab
+            case .backtab: return nil
+            case .backspace: key = .backspace
+            case .escape: key = .escape
+            case .up: key = .up
+            case .down: key = .down
+            case .left: key = .left
+            case .right: key = .right
+            case .home: key = .home
+            case .end: key = .end
+            case .pageUp: key = .pageUp
+            case .pageDown: key = .pageDown
+            case .insert: key = .insert
+            case .forwardDelete: key = .delete
+            case .function(let n): key = .function(n)
+            case .text: return nil
+            }
+        }
+        let m = chord.modifiers
+        return terminal.terminalLock.withLock {
+            terminal.liteKittyEncode(key, shift: m.contains(.shift), alt: m.contains(.option), ctrl: m.contains(.control))
+        }
+    }
+
     // MARK: - Conversion (lock held)
 
     private func convertRow(_ row: Int, cols: Int, into grid: inout GridSnapshot) {

@@ -44,6 +44,11 @@ public protocol TerminalEngine: AnyObject, Sendable {
 
     /// Encodes and sends a mouse event to the program, if it asked for this kind.
     func sendMouse(_ event: MouseReport)
+
+    /// What pressing `chord` sends while the program has the kitty keyboard protocol
+    /// on (Cmd is ignored); nil when it's off, so callers fall back to legacy encoding.
+    /// For `keybind` `key:` actions, which must match real key presses.
+    func kittyEncodedKey(_ chord: KeyChord) -> [UInt8]?
 }
 
 /// A cell position. `row` is *absolute* (scroll-invariant): it identifies the same

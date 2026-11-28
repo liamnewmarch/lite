@@ -32,7 +32,7 @@ extension TerminalView: @MainActor NSTextInputClient, @MainActor TerminalKeyboar
     override func keyDown(with event: NSEvent) {
         guard let session else { return }
         if !hasMarkedText(), let binding = keyBinding(for: event) {
-            send(binding.bytes(modes: session.modes))
+            send(bytes(for: binding, session: session))
             return
         }
         router.keyDown(event)
@@ -55,10 +55,20 @@ extension TerminalView: @MainActor NSTextInputClient, @MainActor TerminalKeyboar
             return super.performKeyEquivalent(with: event)
         }
         if let binding = keyBinding(for: event) {
-            send(binding.bytes(modes: session.modes))
+            send(bytes(for: binding, session: session))
             return true
         }
         return router.performKeyEquivalent(event) || super.performKeyEquivalent(with: event)
+    }
+
+    /// A binding's bytes. `key:` actions are encoded as that key press would be: with the
+    /// kitty keyboard protocol when the program has turned it on (where e.g. Ctrl-K is
+    /// `CSI 107;5u` and a raw `0x0B` may not be understood), otherwise legacy.
+    private func bytes(for binding: KeyBinding, session: TerminalSession) -> [UInt8] {
+        if case .keys(let chord) = binding.action, let kitty = session.engine.kittyEncodedKey(chord) {
+            return kitty
+        }
+        return binding.bytes(modes: session.modes)
     }
 
     /// Releases can't be reported for keys still down when focus moves away.

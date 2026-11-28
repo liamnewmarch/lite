@@ -35,3 +35,57 @@ extension Terminal {
         }
     }
 }
+
+/// A key for `Terminal.liteKittyEncode` (Lite's `keybind` `key:` actions).
+public enum LiteKittyKey: Sendable {
+    case character(UnicodeScalar)
+    case enter, tab, backspace, escape
+    case up, down, left, right, home, end, pageUp, pageDown, insert, delete
+    case function(Int)
+}
+
+extension Terminal {
+    /// Encodes a key press the way SwiftTerm's keyboard router would for the kitty
+    /// keyboard protocol in its current flags. nil when the protocol is off (the
+    /// caller uses legacy encoding) or the key can't be encoded.
+    public func liteKittyEncode(_ key: LiteKittyKey, shift: Bool, alt: Bool, ctrl: Bool) -> [UInt8]? {
+        let flags = keyboardEnhancementFlags
+        guard !flags.isEmpty else { return nil }
+        var mods: KittyKeyboardModifiers = []
+        if shift { mods.insert(.shift) }
+        if alt { mods.insert(.alt) }
+        if ctrl { mods.insert(.ctrl) }
+        let kittyKey: KittyKey
+        var text: String?
+        switch key {
+        case .character(let c):
+            kittyKey = .unicode(c.value)
+            // Plain or shifted characters carry their text, as typed keys do.
+            if !alt && !ctrl { text = shift ? String(c).uppercased() : String(c) }
+        case .enter: kittyKey = .functional(.enter)
+        case .tab: kittyKey = .functional(.tab)
+        case .backspace: kittyKey = .functional(.backspace)
+        case .escape: kittyKey = .functional(.escape)
+        case .up: kittyKey = .functional(.up)
+        case .down: kittyKey = .functional(.down)
+        case .left: kittyKey = .functional(.left)
+        case .right: kittyKey = .functional(.right)
+        case .home: kittyKey = .functional(.home)
+        case .end: kittyKey = .functional(.end)
+        case .pageUp: kittyKey = .functional(.pageUp)
+        case .pageDown: kittyKey = .functional(.pageDown)
+        case .insert: kittyKey = .functional(.insert)
+        case .delete: kittyKey = .functional(.delete)
+        case .function(let n):
+            let keys: [KittyFunctionalKey] = [.f1, .f2, .f3, .f4, .f5, .f6, .f7, .f8, .f9, .f10, .f11, .f12]
+            guard (1...12).contains(n) else { return nil }
+            kittyKey = .functional(keys[n - 1])
+        }
+        let event = KittyKeyEvent(key: kittyKey, modifiers: mods, eventType: .press, text: text,
+                                  shiftedKey: nil, baseLayoutKey: nil)
+        let encoder = KittyKeyboardEncoder(flags: flags, applicationCursor: applicationCursor,
+                                           applicationKeypad: applicationKeypad,
+                                           backspaceSendsControlH: backarrowKeyMode)
+        return encoder.encode(event)
+    }
+}

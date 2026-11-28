@@ -15,7 +15,8 @@ enum KeyTest {
         app.setActivationPolicy(.prohibited)
 
         do {
-            let config = Config()
+            // Your config (key bindings, option-as-meta…), unless --no-config.
+            let config = CommandLine.arguments.contains("--no-config") ? Config() : Config.load().0
             let renderer = TerminalRenderer(context: try RenderContext.shared(), font: config.makeFont().0,
                                             scale: 2, palette: config.palette)
             let view = TerminalView(renderer: renderer)
@@ -28,6 +29,8 @@ enum KeyTest {
                                               size: .init(cols: 80, rows: 24, pixelWidth: 0, pixelHeight: 0),
                                               handlers: TerminalSession.Handlers())
             view.session = session
+            view.keyBindings = config.keyBindings
+            view.optionAsMeta = config.optionAsMeta
             var sent: [UInt8] = []
             view.sendObserver = { sent += $0 }
 
@@ -74,6 +77,10 @@ enum KeyTest {
         key("a", 0, "a"),
         key("shift+a", 0, "A", "A", .shift),
         key("ctrl+c", 8, "\u{3}", "c", .control),
+        key("ctrl+k", 40, "\u{B}", "k", .control),
+        key("ctrl+l", 37, "\u{C}", "l", .control),
+        key("cmd+k", 40, "k", "k", .command),
+        key("cmd+l", 37, "l", "l", .command),
         key("opt+b", 11, "∫", "b", .option),
         key("enter", 36, "\r"),
         key("shift+enter", 36, "\r", "\r", .shift),
