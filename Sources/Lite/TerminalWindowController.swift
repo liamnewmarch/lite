@@ -62,14 +62,23 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    /// Spawns the shell (or `command`) at the window's current grid size, in
-    /// `directory` if given. Call after placing the window.
-    func start(directory: String? = nil, command: String? = nil) {
+    /// Spawns what this tab runs at the window's current grid size, in `directory` if
+    /// given. Call after placing the window.
+    ///
+    /// - `command`: a shell command run by the login shell (`-c`), e.g. `Lite -e` or the
+    ///   settings editor. Otherwise the config's `command` (run directly), or else the
+    ///   login shell.
+    /// - `title`: the window title until the program sets one.
+    func start(directory: String? = nil, command: String? = nil, title: String? = nil) {
         guard session == nil, let window else { return }
         window.layoutIfNeeded()
         let g = terminalView.computeGeometry()
-        let shell = ShellCommand.loginShell(directory: directory, command: command)
-        let shellName = command ?? (shell.path as NSString).lastPathComponent
+        let shell: ShellCommand = if command == nil, let argv = config.command {
+            .program(argv, directory: directory)
+        } else {
+            .loginShell(directory: directory, command: command)
+        }
+        let shellName = title ?? command ?? (shell.path as NSString).lastPathComponent
 
         var handlers = TerminalSession.Handlers()
         handlers.needsDisplay = { [weak self] in self?.terminalView.setNeedsRender() }
@@ -125,13 +134,17 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     /// Cmd-T, and the "+" button in the tab bar (AppKit shows it when this is implemented).
     /// The new tab starts in this tab's current directory.
     override func newWindowForTab(_ sender: Any?) {
+        addTab(directory: currentDirectory)
+    }
+
+    /// Opens a tab next to this one running `command` (see `start`), or the default.
+    func addTab(directory: String? = nil, command: String? = nil, title: String? = nil) {
         guard let window, let delegate = NSApp.delegate as? AppDelegate else { return }
-        let directory = currentDirectory
         let controller = delegate.makeController(frame: window.frame)
         guard let newWindow = controller.window else { return }
         window.addTabbedWindow(newWindow, ordered: .above)
         newWindow.makeKeyAndOrderFront(nil)
-        controller.start(directory: directory)
+        controller.start(directory: directory, command: command, title: title)
     }
 
     /// Cmd-1…8 select that tab; Cmd-9 the last one (menu item tags 1…9).

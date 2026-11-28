@@ -72,14 +72,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Cmd-N. Respects the system "Prefer tabs" setting via `tabbingMode = .automatic`.
     @objc func newWindow(_ sender: Any?) { newWindow(command: nil) }
 
-    private func newWindow(command: String?) {
+    private func newWindow(command: String?, title: String? = nil) {
         let directory = keyController?.currentDirectory
         let controller = makeController()
         if let key = NSApp.keyWindow {
             controller.window?.cascadeTopLeft(from: key.frame.origin)
         }
         controller.showWindow(nil)
-        controller.start(directory: directory, command: command)
+        controller.start(directory: directory, command: command, title: title)
     }
 
     /// Cmd-T when no window is key (e.g. all windows closed). When a window is key,
@@ -115,26 +115,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Lite > Settings… (Cmd-,): creates the config file with commented defaults if
-    /// needed and opens it in the default plain-text editor.
+    /// needed and opens it in `$EDITOR`, in a new tab of the current window.
+    ///
+    /// The editor runs through the login shell: an app started from the Dock doesn't
+    /// inherit `$EDITOR` from shell profiles, but a login shell reads them. `$EDITOR`
+    /// is left unquoted so values with arguments (`code --wait`) work; vi if unset.
+    /// Saving reloads the config as usual; quitting the editor closes the tab.
     @objc func openSettings(_ sender: Any?) {
-        let url = Config.fileURL
-        let fm = FileManager.default
-        if !fm.fileExists(atPath: url.path) {
-            do {
-                try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try Config.template.write(to: url, atomically: true, encoding: .utf8)
-            } catch {
-                print("[config] couldn't create \(url.path): \(error)")
-                NSSound.beep()
-                return
-            }
-            configWatcher?.restart() // the directory may not have existed before
+        guard let url = ensureConfigFile() else { NSSound.beep(); return }
+        let command = "exec ${EDITOR:-vi} \(shellQuoted(url.path))"
+        let directory = url.deletingLastPathComponent().path
+        if let key = keyController {
+            key.addTab(directory: directory, command: command, title: "Settings")
+        } else {
+            newWindow(command: command, title: "Settings")
         }
+    }
+
+    /// Lite > Open Settings in Default App (Option-Cmd-,, shown while holding Option).
+    @objc func openSettingsInDefaultApp(_ sender: Any?) {
+        guard let url = ensureConfigFile() else { NSSound.beep(); return }
         if let editor = NSWorkspace.shared.urlForApplication(toOpen: .plainText) {
             NSWorkspace.shared.open([url], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration())
         } else {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    /// The config file, created from `Config.template` if missing.
+    private func ensureConfigFile() -> URL? {
+        let url = Config.fileURL
+        let fm = FileManager.default
+        guard !fm.fileExists(atPath: url.path) else { return url }
+        do {
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Config.template.write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            print("[config] couldn't create \(url.path): \(error)")
+            return nil
+        }
+        configWatcher?.restart() // the directory may not have existed before
+        return url
+    }
+
+    /// 'single-quoted' for POSIX shells (bash, zsh, sh).
+    private func shellQuoted(_ s: String) -> String {
+        "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
     @objc func reloadConfig(_ sender: Any?) {

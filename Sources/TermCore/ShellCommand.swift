@@ -30,14 +30,30 @@ public struct ShellCommand: Sendable {
         let user = UserInfo.current()
         let shell = user.shell
         let name = (shell as NSString).lastPathComponent
-        var isDir: ObjCBool = false
-        let cwd = directory.flatMap { FileManager.default.fileExists(atPath: $0, isDirectory: &isDir) && isDir.boolValue ? $0 : nil }
+        let cwd = existingDirectory(directory)
         return ShellCommand(
             path: shell,
             arguments: ["-\(name)"] + (command.map { ["-c", $0] } ?? []),
             environment: terminalEnvironment(base: base, user: user),
             workingDirectory: cwd ?? user.home
         )
+    }
+
+    /// A specific program (`command` in the config): argv[0] is the path, run directly.
+    public static func program(_ argv: [String], base: [String: String] = ProcessInfo.processInfo.environment,
+                               directory: String? = nil) -> ShellCommand {
+        let user = UserInfo.current()
+        return ShellCommand(
+            path: argv[0],
+            arguments: argv,
+            environment: terminalEnvironment(base: base, user: user),
+            workingDirectory: existingDirectory(directory) ?? user.home
+        )
+    }
+
+    private static func existingDirectory(_ path: String?) -> String? {
+        var isDir: ObjCBool = false
+        return path.flatMap { FileManager.default.fileExists(atPath: $0, isDirectory: &isDir) && isDir.boolValue ? $0 : nil }
     }
 
     /// Environment for a child of the terminal: the inherited environment with

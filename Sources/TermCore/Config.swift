@@ -36,6 +36,9 @@ public struct Config: Sendable, Equatable {
     public var quitAfterLastWindowClosed = false
     /// nil = a narrow default (a few points; see TerminalView).
     public var windowPadding: WindowPadding?
+    /// `command`: the program to run in new tabs instead of the login shell, as argv
+    /// (an absolute path, then arguments). Run directly, not through a shell.
+    public var command: [String]?
     /// `keybind` lines, in file order (a later binding for the same shortcut wins).
     public var keyBindings: [KeyBinding] = []
 
@@ -141,6 +144,21 @@ public struct Config: Sendable, Equatable {
                 if let b = bool(value) { config.cursorBlink = b }
             case "quit-after-last-window-closed":
                 if let b = bool(value) { config.quitAfterLastWindowClosed = b }
+            case "command":
+                if value.isEmpty { config.command = nil; continue }
+                guard var argv = splitCommand(value), !argv.isEmpty else {
+                    fail("`command`: unbalanced quotes"); continue
+                }
+                if argv[0].hasPrefix("~/") {
+                    argv[0] = FileManager.default.homeDirectoryForCurrentUser.path + argv[0].dropFirst(1)
+                }
+                guard argv[0].hasPrefix("/") else {
+                    fail("`command`: expected a full path, e.g. /opt/homebrew/bin/fish"); continue
+                }
+                guard FileManager.default.isExecutableFile(atPath: argv[0]) else {
+                    fail("`command`: \(argv[0]) isn't an executable file (using your login shell)"); continue
+                }
+                config.command = argv
             case "keybind":
                 switch KeyBinding.parse(value) {
                 case .success(let b): config.keyBindings.append(b)
@@ -163,6 +181,36 @@ public struct Config: Sendable, Equatable {
                                  cursorText: p.cursorText, selectionBackground: p.selectionBackground,
                                  selectionForeground: p.selectionForeground, ansi: ansi)
         return (config, diagnostics)
+    }
+
+    /// Splits a command line into words, like a shell without expansions: spaces
+    /// separate words; 'single' and "double" quotes group them; backslash escapes the
+    /// next character (outside single quotes). nil if a quote is left open.
+    static func splitCommand(_ s: String) -> [String]? {
+        var words: [String] = []
+        var word = ""
+        var inWord = false
+        var quote: Character?
+        var it = s.makeIterator()
+        while let c = it.next() {
+            if let q = quote {
+                if c == q { quote = nil }
+                else if c == "\\" && q == "\"", let n = it.next() { word.append(n) }
+                else { word.append(c) }
+            } else if c == "'" || c == "\"" {
+                quote = c; inWord = true
+            } else if c == "\\" {
+                if let n = it.next() { word.append(n) }
+                inWord = true
+            } else if c == " " || c == "\t" {
+                if inWord { words.append(word); word = ""; inWord = false }
+            } else {
+                word.append(c); inWord = true
+            }
+        }
+        if quote != nil { return nil }
+        if inWord { words.append(word) }
+        return words
     }
 
     static func parseColor(_ s: String) -> RGB? {
@@ -223,6 +271,11 @@ public struct Config: Sendable, Equatable {
 
     # Lines of scrollback per tab (applies to new tabs).
     # scrollback-limit = 10000
+
+    # Program to run in new tabs instead of your login shell: a full path, then any
+    # arguments (quote arguments containing spaces). It's run directly, not through a
+    # shell, so add -l yourself if you want a login shell.
+    # command = /opt/homebrew/bin/fish -l
 
     # Key bindings: <shortcut> = <action>. Repeat the key for each. The action is
     # key:… to send a key combination (cmd can't be sent), or text:… with \\e, \\xNN, \\n, \\r,

@@ -35,6 +35,11 @@ enum MainMenu {
         menu.addItem(item("About Lite", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(AppDelegate.openSettings(_:)), ","))
+        // Shown in place of Settings… while Option is held.
+        let defaultApp = item("Open Settings in Default App", #selector(AppDelegate.openSettingsInDefaultApp(_:)),
+                              ",", [.command, .option])
+        defaultApp.isAlternate = true
+        menu.addItem(defaultApp)
         menu.addItem(item("Reload Configuration", #selector(AppDelegate.reloadConfig(_:)), ",", [.command, .shift]))
         menu.addItem(.separator())
         let services = NSMenu(title: "Services")

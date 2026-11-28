@@ -69,6 +69,21 @@ import Testing
         #expect(bad.map(\.line) == [1, 2, 3])
     }
 
+    @Test func command() {
+        #expect(Config().command == nil)
+        let (c, d) = Config.parse(#"command = /bin/sh -c "echo 'hi there'" x\ y"#)
+        #expect(d.isEmpty)
+        #expect(c.command == ["/bin/sh", "-c", "echo 'hi there'", "x y"])
+        let (_, bad) = Config.parse("command = fish\ncommand = /nonexistent/shell\ncommand = /bin/sh 'oops")
+        #expect(bad.map(\.line) == [1, 2, 3])
+    }
+
+    @Test func splitCommand() {
+        #expect(Config.splitCommand("  a  b\tc ") == ["a", "b", "c"])
+        #expect(Config.splitCommand(#"a "" 'b c' "d\"e" f\ g"#) == ["a", "", "b c", #"d"e"#, "f g"])
+        #expect(Config.splitCommand("'unterminated") == nil)
+    }
+
     @Test func xdgConfigHome() {
         #expect(Config.directory(environment: ["XDG_CONFIG_HOME": "/tmp/x"]).path == "/tmp/x/lite")
         #expect(Config.directory(environment: [:]).path.hasSuffix("/.config/lite"))
