@@ -23,8 +23,8 @@ public struct ShellCommand: Sendable {
     ///   reads `/etc/zprofile` (which runs `path_helper` to build a proper `$PATH`).
     ///
     /// - `directory`: where to start (e.g. the current tab's directory); defaults to home.
-    /// - `command`: run this via the login shell's `-c` instead of an interactive shell
-    ///   (`Lite -e "…"`).
+    /// - `command`: run this via the login shell's `-l -c` instead of an interactive shell
+    ///   (`Lite -e "…"`, the settings editor), with the user's profile loaded.
     public static func loginShell(base: [String: String] = ProcessInfo.processInfo.environment,
                                   directory: String? = nil, command: String? = nil) -> ShellCommand {
         let user = UserInfo.current()
@@ -33,7 +33,9 @@ public struct ShellCommand: Sendable {
         let cwd = existingDirectory(directory)
         return ShellCommand(
             path: shell,
-            arguments: ["-\(name)"] + (command.map { ["-c", $0] } ?? []),
+            // With -c the shell is non-interactive, and bash then reads its profile only
+            // with an explicit -l (the leading dash isn't enough), so pass both.
+            arguments: ["-\(name)"] + (command.map { ["-l", "-c", $0] } ?? []),
             environment: terminalEnvironment(base: base, user: user),
             workingDirectory: cwd ?? user.home
         )

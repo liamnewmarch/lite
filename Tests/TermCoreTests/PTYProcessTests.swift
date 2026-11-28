@@ -129,3 +129,18 @@ func spawn(_ args: [String], size: PTYProcess.Size = .init(cols: 80, rows: 24),
         #expect(await c.wait { pty.runningProgram == nil })
     }
 }
+
+@Suite struct ShellCommandTests {
+    @Test func loginShellArguments() {
+        let name = (UserInfo.current().shell as NSString).lastPathComponent
+        #expect(ShellCommand.loginShell().arguments == ["-\(name)"])
+        // bash reads its profile for a -c command only with an explicit -l.
+        #expect(ShellCommand.loginShell(command: "true").arguments == ["-\(name)", "-l", "-c", "true"])
+    }
+
+    @Test func programRunsDirectly() {
+        let c = ShellCommand.program(["/bin/echo", "hi"], directory: "/nonexistent")
+        #expect(c.path == "/bin/echo" && c.arguments == ["/bin/echo", "hi"])
+        #expect(c.workingDirectory == UserInfo.current().home)
+    }
+}
