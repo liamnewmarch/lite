@@ -75,7 +75,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func newWindow(command: String?, title: String? = nil) {
         let directory = keyController?.currentDirectory
         let controller = makeController()
-        if let key = NSApp.keyWindow {
+        if config.windowMaximize, let window = controller.window,
+           let screen = NSApp.keyWindow?.screen ?? NSScreen.main {
+            // Like zooming (double-clicking the title bar): fill the screen, minus the
+            // menu bar and Dock. Not full screen mode.
+            window.setFrame(screen.visibleFrame, display: false)
+        } else if let key = NSApp.keyWindow {
             controller.window?.cascadeTopLeft(from: key.frame.origin)
         }
         controller.showWindow(nil)

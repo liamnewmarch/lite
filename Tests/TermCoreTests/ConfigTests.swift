@@ -84,6 +84,15 @@ import Testing
         #expect(Config.splitCommand("'unterminated") == nil)
     }
 
+    @Test func windowSize() {
+        let (c, d) = Config.parse("window-width = 100\nwindow-height = 30\nwindow-maximise = yes")
+        #expect(d.isEmpty)
+        #expect(c.windowWidth == 100 && c.windowHeight == 30 && c.windowMaximize)
+        #expect(Config().windowWidth == nil && !Config().windowMaximize)
+        let (_, bad) = Config.parse("window-width = 5\nwindow-height = tall\nwindow-maximize = maybe")
+        #expect(bad.map(\.line) == [1, 2, 3])
+    }
+
     @Test func xdgConfigHome() {
         #expect(Config.directory(environment: ["XDG_CONFIG_HOME": "/tmp/x"]).path == "/tmp/x/lite")
         #expect(Config.directory(environment: [:]).path.hasSuffix("/.config/lite"))

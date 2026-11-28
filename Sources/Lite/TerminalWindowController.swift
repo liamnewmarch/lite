@@ -54,9 +54,40 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
 
         super.init(window: window)
         window.delegate = self
-        if let frame { window.setFrame(frame, display: false) } else { window.center() }
+        if let frame {
+            window.setFrame(frame, display: false) // a tab: same frame as its window
+        } else {
+            if let size = Self.contentSize(for: config, window: window, renderer: renderer) {
+                window.setContentSize(size)
+            }
+            window.center()
+        }
 
         terminalView.onGridResize = { [weak self] g in self?.gridDidResize(g) }
+    }
+
+    /// Content size that fits `window-width` × `window-height` cells exactly, inside the
+    /// padding and below the title bar. nil if neither is set. A dimension that isn't
+    /// set keeps the window's current size.
+    private static func contentSize(for config: Config, window: NSWindow, renderer: TerminalRenderer) -> NSSize? {
+        guard config.windowWidth != nil || config.windowHeight != nil else { return nil }
+        let m = renderer.metrics
+        let scale = renderer.scale
+        let pad = config.windowPaddingPoints.map { CGFloat($0) }
+        let d = TerminalView.defaultPadding
+        // The content view extends under the transparent title bar (full-size content).
+        let titleBar = window.frame.height - window.contentLayoutRect.height
+        var size = window.contentRect(forFrameRect: window.frame).size
+        // Half a point of slack absorbs pixel rounding; less than a cell, so it's centred away.
+        if let cols = config.windowWidth {
+            let horizontal = (pad ?? d.left) + (pad ?? d.right)
+            size.width = (horizontal + CGFloat(cols * m.cellWidth) / scale + 0.5).rounded(.up)
+        }
+        if let rows = config.windowHeight {
+            let vertical = titleBar + (pad ?? d.top) + (pad ?? d.bottom)
+            size.height = (vertical + CGFloat(rows * m.cellHeight) / scale + 0.5).rounded(.up)
+        }
+        return size
     }
 
     @available(*, unavailable)

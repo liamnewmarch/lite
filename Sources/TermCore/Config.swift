@@ -39,6 +39,12 @@ public struct Config: Sendable, Equatable {
     /// `command`: the program to run in new tabs instead of the login shell, as argv
     /// (an absolute path, then arguments). Run directly, not through a shell.
     public var command: [String]?
+    /// Size of new windows in cells (`window-width` columns, `window-height` rows);
+    /// nil = the default window size.
+    public var windowWidth: Int?
+    public var windowHeight: Int?
+    /// `window-maximize`: new windows fill the screen (not full screen mode).
+    public var windowMaximize = false
     /// `keybind` lines, in file order (a later binding for the same shortcut wins).
     public var keyBindings: [KeyBinding] = []
 
@@ -159,6 +165,14 @@ public struct Config: Sendable, Equatable {
                     fail("`command`: \(argv[0]) isn't an executable file (using your login shell)"); continue
                 }
                 config.command = argv
+            case "window-width":
+                if let n = Int(value), (10...1000).contains(n) { config.windowWidth = n }
+                else { fail("`window-width`: expected a number of columns between 10 and 1000") }
+            case "window-height":
+                if let n = Int(value), (2...500).contains(n) { config.windowHeight = n }
+                else { fail("`window-height`: expected a number of rows between 2 and 500") }
+            case "window-maximize", "window-maximise":
+                if let b = bool(value) { config.windowMaximize = b }
             case "keybind":
                 switch KeyBinding.parse(value) {
                 case .success(let b): config.keyBindings.append(b)
@@ -271,6 +285,12 @@ public struct Config: Sendable, Equatable {
 
     # Lines of scrollback per tab (applies to new tabs).
     # scrollback-limit = 10000
+
+    # Size of new windows, in columns and rows of text (unset = 800×500 points).
+    # Or fill the screen with window-maximize (not full screen mode).
+    # window-width = 100
+    # window-height = 30
+    # window-maximize = false
 
     # Program to run in new tabs instead of your login shell: a full path, then any
     # arguments (quote arguments containing spaces). It's run directly, not through a
