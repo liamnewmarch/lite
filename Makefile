@@ -5,7 +5,8 @@
 #   make open       build, then launch via LaunchServices (like double-clicking)
 #   make debug      same as `make` but a debug build
 #   make test       run the Swift Testing suite
-#   make install    release build, then install to /Applications (works while Lite runs, even from inside it; restart Lite after)
+#   make install    release build, then install to /Applications and link ~/.local/bin/lite
+#                   (works while Lite runs, even from inside it; restart Lite after)
 #   make uninstall  remove /Applications/Lite.app (config is kept)
 #   make icon       regenerate Resources/AppIcon.icns
 #   make clean
@@ -21,6 +22,8 @@ APP       := $(BUILD_DIR)/$(APP_NAME).app
 ICON      := Resources/AppIcon.icns
 SWIFT_FLAGS := -c $(CONFIG) --arch arm64
 INSTALL_DIR ?= /Applications
+# Where `make install` links the `lite` command.
+BIN_DIR ?= $(HOME)/.local/bin
 # CLT-only toolchains ship Swift Testing's macro plugin in a subdirectory SwiftPM doesn't search.
 TESTING_PLUGINS := $(shell xcode-select -p)/usr/lib/swift/host/plugins/testing
 
@@ -64,10 +67,10 @@ test: $(SWIFTTERM)
 
 install:
 	$(MAKE) app CONFIG=release
-	scripts/install.sh "$(APP)" "$(INSTALL_DIR)"
+	BIN_DIR="$(BIN_DIR)" scripts/install.sh "$(APP)" "$(INSTALL_DIR)"
 
 uninstall:
-	scripts/install.sh --uninstall "$(INSTALL_DIR)"
+	BIN_DIR="$(BIN_DIR)" scripts/install.sh --uninstall "$(INSTALL_DIR)"
 
 $(ICON): scripts/make-icon.swift
 	@set -e; TMP=$$(mktemp -d); SET="$$TMP/AppIcon.iconset"; mkdir -p "$$SET"; \

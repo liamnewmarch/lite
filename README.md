@@ -20,4 +20,8 @@ make run        # builds and runs it
 make install    # installs to /Applications
 ```
 
+`make install` also links the `lite` command into `~/.local/bin`: `lite` opens the app, and
+`lite help` lists commands for scripting it (opening tabs, typing, reading the screen), which
+needs `control-socket = true` in the config.
+
 Settings live in `~/.config/lite/config`. Open them from Lite › Settings… (⌘,).

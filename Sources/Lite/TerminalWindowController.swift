@@ -11,14 +11,17 @@ import TermRender
 @MainActor
 final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     var onClose: (() -> Void)?
+    /// Stable id for the control interface (`lite list`, `-t`), unique for this run.
+    let tabID: Int
 
-    private let terminalView: TerminalView
-    private var session: TerminalSession?
+    let terminalView: TerminalView
+    private(set) var session: TerminalSession?
     private var config: Config
     private var closeConfirmed = false
 
-    init(config: Config, frame: NSRect? = nil) {
+    init(config: Config, frame: NSRect? = nil, tabID: Int = 0) {
         self.config = config
+        self.tabID = tabID
         let context: RenderContext
         do {
             context = try RenderContext.shared()
@@ -169,13 +172,15 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// Opens a tab next to this one running `command` (see `start`), or the default.
-    func addTab(directory: String? = nil, command: String? = nil, title: String? = nil) {
-        guard let window, let delegate = NSApp.delegate as? AppDelegate else { return }
+    @discardableResult
+    func addTab(directory: String? = nil, command: String? = nil, title: String? = nil) -> TerminalWindowController? {
+        guard let window, let delegate = NSApp.delegate as? AppDelegate else { return nil }
         let controller = delegate.makeController(frame: window.frame)
-        guard let newWindow = controller.window else { return }
+        guard let newWindow = controller.window else { return nil }
         window.addTabbedWindow(newWindow, ordered: .above)
         newWindow.makeKeyAndOrderFront(nil)
         controller.start(directory: directory, command: command, title: title)
+        return controller
     }
 
     /// Cmd-1…8 select that tab; Cmd-9 the last one (menu item tags 1…9).
@@ -195,6 +200,12 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     // MARK: - Closing
 
     /// Confirm before closing a tab that's running something other than its shell.
+    /// Closes the tab without asking, even if a program is running (control interface).
+    func closeWithoutConfirmation() {
+        closeConfirmed = true
+        window?.close()
+    }
+
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard !closeConfirmed, let program = runningProgram else { return true }
         let alert = NSAlert()

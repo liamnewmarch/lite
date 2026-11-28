@@ -276,21 +276,42 @@ final class TerminalView: NSView {
         needsRender = false
 
         // Copy changed rows out under the engine's lock, then render without it.
-        let viewport = session?.engine.viewport ?? Viewport()
         session?.snapshot(into: &grid)
-
-        // Per-frame decorations go on a copy. Changing `selection`/`cursor` doesn't copy
-        // the cell array (copy-on-write only triggers when cells are mutated).
-        var frame = grid
-        frame.selection = selectionHighlight(viewport: viewport)
+        let frame = decoratedFrame()
         let focused = window.isKeyWindow
-        if !focused && frame.cursor.style == .block { frame.cursor.style = .hollowBlock }
-        if frame.cursor.blinking && focused && !blinkOn { frame.cursor.visible = false }
-        if !markedText.isEmpty { drawMarkedText(into: &frame) }
         updateBlinkTimer(needed: frame.cursor.blinking && focused && grid.cursor.visible)
 
         renderer.draw(frame, in: metalLayer, origin: geometry.origin, presentsWithTransaction: inLiveResize)
         perf.frame(renderer: renderer, bytes: session?.bytesReceived ?? 0)
+    }
+
+    /// `grid` plus this frame's decorations, on a copy. Changing `selection`/`cursor`
+    /// doesn't copy the cell array (copy-on-write only triggers when cells are mutated).
+    private func decoratedFrame() -> GridSnapshot {
+        var frame = grid
+        frame.selection = selectionHighlight(viewport: session?.engine.viewport ?? Viewport())
+        let focused = window?.isKeyWindow ?? false
+        if !focused && frame.cursor.style == .block { frame.cursor.style = .hollowBlock }
+        if frame.cursor.blinking && focused && !blinkOn { frame.cursor.visible = false }
+        if !markedText.isEmpty { drawMarkedText(into: &frame) }
+        return frame
+    }
+
+    /// The screen as the next frame will draw it, with the latest output (control
+    /// interface). Pulls rows through the view's own snapshot, since a second reader
+    /// would take the engine's change tracking away from the view.
+    func currentFrame() -> GridSnapshot {
+        session?.snapshot(into: &grid)
+        setNeedsRender() // the rows just pulled haven't been drawn yet
+        return decoratedFrame()
+    }
+
+    /// The view's content (padding included) rendered offscreen at its pixel size.
+    func screenshot() -> CGImage? {
+        guard let geometry else { return nil }
+        let frame = currentFrame()
+        let size = metalLayer.drawableSize
+        return renderer.renderImage(frame, width: Int(size.width), height: Int(size.height), origin: geometry.origin)
     }
 
     private func selectionHighlight(viewport: Viewport) -> SelectionHighlight? {

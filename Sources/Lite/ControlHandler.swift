@@ -1,0 +1,136 @@
+import AppKit
+import ImageIO
+import TermCore
+
+/// Carries out control-interface requests (see `Control` and `lite help`) in the app.
+@MainActor
+enum ControlHandler {
+    /// Called on the socket's background queue: runs the request on the main thread
+    /// (AppKit) and waits for the result.
+    nonisolated static func handleOnMain(_ request: Control.Request) -> Control.Response {
+        DispatchQueue.main.sync { MainActor.assumeIsolated { handle(request) } }
+    }
+
+    static func handle(_ request: Control.Request) -> Control.Response {
+        guard let app = NSApp.delegate as? AppDelegate else { return .failure("Lite isn't ready") }
+        let tabs = app.controllers.filter { $0.session != nil }
+
+        func target() -> TerminalWindowController? {
+            if let id = request.tab { return tabs.first { $0.tabID == id } }
+            return app.keyController ?? tabs.first
+        }
+        func noTab() -> Control.Response {
+            .failure(request.tab.map { "no tab \($0) (see `lite list`)" } ?? "no tabs open")
+        }
+
+        switch request.command {
+        case "list":
+            return Control.Response(tabs: tabs.map(info))
+
+        case "new-window":
+            let controller = app.newWindow(command: request.run, directory: request.cwd)
+            return Control.Response(tab: info(controller))
+
+        case "new-tab":
+            guard let anchor = target() else {
+                return Control.Response(tab: info(app.newWindow(command: request.run, directory: request.cwd)))
+            }
+            guard let controller = anchor.addTab(directory: request.cwd ?? anchor.currentDirectory, command: request.run) else {
+                return .failure("couldn't open a tab")
+            }
+            return Control.Response(tab: info(controller))
+
+        case "send-text":
+            guard let tab = target() else { return noTab() }
+            guard let text = request.text, !text.isEmpty else { return .failure("no text") }
+            // As typed: through the text input path (and the kitty protocol, if on).
+            tab.terminalView.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+            return Control.Response()
+
+        case "send-keys":
+            guard let tab = target() else { return noTab() }
+            let names = request.keys ?? []
+            var chords: [KeyChord] = []
+            for name in names {
+                guard let chord = KeyChord(name) else { return .failure("unrecognised key \"\(name)\"") }
+                chords.append(chord)
+            }
+            for chord in chords {
+                guard let (down, up) = KeySynth.events(for: chord, window: tab.window) else {
+                    return .failure("can't type \"\(chord)\" (not on a US keyboard)")
+                }
+                press(down, up, in: tab)
+            }
+            return Control.Response()
+
+        case "read-screen":
+            guard let tab = target() else { return noTab() }
+            return Control.Response(screen: screen(tab))
+
+        case "screenshot":
+            guard let tab = target() else { return noTab() }
+            guard let path = request.path else { return .failure("no file given") }
+            guard let image = tab.terminalView.screenshot() else { return .failure("nothing to capture yet") }
+            let url = URL(fileURLWithPath: path) as CFURL
+            guard let dest = CGImageDestinationCreateWithURL(url, "public.png" as CFString, 1, nil) else {
+                return .failure("can't write \(path)")
+            }
+            CGImageDestinationAddImage(dest, image, nil)
+            guard CGImageDestinationFinalize(dest) else { return .failure("can't write \(path)") }
+            return Control.Response(tab: info(tab))
+
+        case "close":
+            guard let id = request.tab, let tab = tabs.first(where: { $0.tabID == id }) else {
+                return .failure(request.tab == nil ? "close needs -t ID (it never guesses)" : "no tab \(request.tab!)")
+            }
+            tab.closeWithoutConfirmation()
+            return Control.Response()
+
+        default:
+            return .failure("unknown command \"\(request.command)\"")
+        }
+    }
+
+    /// Delivers a key like AppKit does: Cmd shortcuts are offered to the view (key
+    /// bindings) and then the menu; everything else is a key press in the view.
+    private static func press(_ down: NSEvent, _ up: NSEvent, in tab: TerminalWindowController) {
+        let view = tab.terminalView
+        if down.modifierFlags.contains(.command) {
+            if !view.performKeyEquivalent(with: down) {
+                // Menu items act on the key window (e.g. Cmd-T opens a tab there).
+                _ = NSApp.mainMenu?.performKeyEquivalent(with: down)
+            }
+        } else {
+            view.keyDown(with: down)
+        }
+        view.keyUp(with: up)
+    }
+
+    private static func info(_ c: TerminalWindowController) -> Control.TabInfo {
+        let first = c.window?.tabbedWindows?.first?.windowController as? TerminalWindowController
+        let engine = c.session?.engine
+        return Control.TabInfo(id: c.tabID, window: first?.tabID ?? c.tabID, title: c.window?.title ?? "",
+                               cols: engine?.cols ?? 0, rows: engine?.rows ?? 0, pid: c.session?.pid,
+                               cwd: c.currentDirectory, program: c.runningProgram,
+                               focused: c.window?.isKeyWindow ?? false)
+    }
+
+    private static func screen(_ c: TerminalWindowController) -> Control.Screen {
+        let frame = c.terminalView.currentFrame()
+        var lines: [String] = []
+        for row in 0..<frame.rows {
+            var line = ""
+            for col in 0..<frame.cols where !frame[col, row].attrs.contains(.wideTrailer) {
+                line += frame.text(col: col, row: row) ?? " "
+            }
+            while line.last == " " { line.removeLast() }
+            lines.append(line)
+        }
+        let modes = c.session?.modes ?? TerminalModes()
+        return Control.Screen(lines: lines,
+                              cursor: .init(row: frame.cursor.row, col: frame.cursor.col, visible: frame.cursor.visible),
+                              cols: frame.cols, rows: frame.rows, title: c.window?.title ?? "",
+                              alternateScreen: modes.alternateScreen, kittyKeyboardFlags: modes.kittyKeyboardFlags,
+                              scrollOffset: c.session?.engine.viewport.offset ?? 0)
+    }
+}

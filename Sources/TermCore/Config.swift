@@ -45,6 +45,9 @@ public struct Config: Sendable, Equatable {
     public var windowHeight: Int?
     /// `window-maximize`: new windows fill the screen (not full screen mode).
     public var windowMaximize = false
+    /// `control-socket`: listen for `lite` commands (open tabs, type, read the screen).
+    /// Off by default: sending keys to a shell runs commands.
+    public var controlSocket = false
     /// `keybind` lines, in file order (a later binding for the same shortcut wins).
     public var keyBindings: [KeyBinding] = []
 
@@ -173,6 +176,8 @@ public struct Config: Sendable, Equatable {
                 else { fail("`window-height`: expected a number of rows between 2 and 500") }
             case "window-maximize", "window-maximise":
                 if let b = bool(value) { config.windowMaximize = b }
+            case "control-socket":
+                if let b = bool(value) { config.controlSocket = b }
             case "keybind":
                 switch KeyBinding.parse(value) {
                 case .success(let b): config.keyBindings.append(b)
@@ -305,6 +310,11 @@ public struct Config: Sendable, Equatable {
     # keybind = cmd+a = key:ctrl+a
     # keybind = cmd+k = key:ctrl+k
     # keybind = cmd+left = text:\\x01
+
+    # Let the `lite` command (and agents using it) control Lite: open tabs, type into
+    # them, read the screen, take screenshots. Typing into a shell runs commands, so
+    # it's off by default. The socket is private to your user account.
+    # control-socket = false
 
     # Quit Lite when its last window closes (default: keep running, like most Mac apps).
     # quit-after-last-window-closed = false

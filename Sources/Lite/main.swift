@@ -7,6 +7,9 @@ signal(SIGPIPE, SIG_IGN)
 // Debug logs should appear immediately even when stdout is a file or pipe.
 setvbuf(stdout, nil, _IOLBF, 0)
 
+// `lite …`: the command-line tool (same binary, linked as ~/.local/bin/lite). Exits.
+CLI.runIfRequested()
+
 // `--snapshot out.png`: render the test card offscreen and exit (no window).
 Snapshot.runIfRequested()
 // `--key-test`: print what keys send (legacy and kitty protocol) and exit.

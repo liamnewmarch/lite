@@ -5,7 +5,9 @@ import UniformTypeIdentifiers
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Window controllers are owned here; AppKit only holds windows weakly via the controller.
-    private var controllers: [TerminalWindowController] = []
+    private(set) var controllers: [TerminalWindowController] = []
+    private var nextTabID = 1
+    private var controlServer: Control.Server?
     private(set) var config = Config()
     private var configWatcher: ConfigWatcher?
 
@@ -56,7 +58,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Windows
 
     func makeController(frame: NSRect? = nil) -> TerminalWindowController {
-        let controller = TerminalWindowController(config: config, frame: frame)
+        let controller = TerminalWindowController(config: config, frame: frame, tabID: nextTabID)
+        nextTabID += 1
         controller.onClose = { [weak self, weak controller] in
             self?.controllers.removeAll { $0 === controller }
         }
@@ -72,8 +75,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Cmd-N. Respects the system "Prefer tabs" setting via `tabbingMode = .automatic`.
     @objc func newWindow(_ sender: Any?) { newWindow(command: nil) }
 
-    private func newWindow(command: String?, title: String? = nil) {
-        let directory = keyController?.currentDirectory
+    @discardableResult
+    func newWindow(command: String?, title: String? = nil, directory: String? = nil) -> TerminalWindowController {
+        let directory = directory ?? keyController?.currentDirectory
         let controller = makeController()
         if config.windowMaximize, let window = controller.window,
            let screen = NSApp.keyWindow?.screen ?? NSScreen.main {
@@ -85,12 +89,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         controller.showWindow(nil)
         controller.start(directory: directory, command: command, title: title)
+        return controller
     }
 
     /// Cmd-T when no window is key (e.g. all windows closed). When a window is key,
     /// `TerminalWindowController.newWindowForTab` handles it first via the responder chain.
     @objc func newWindowForTab(_ sender: Any?) {
         newWindow(sender)
+    }
+
+    // MARK: - Control interface
+
+    /// Starts or stops the control socket to match `control-socket`.
+    private func updateControlServer() {
+        let wanted = config.controlSocket || Control.overridePath != nil
+        if wanted, controlServer == nil {
+            do {
+                controlServer = try Control.Server { request in ControlHandler.handleOnMain(request) }
+                print("[control] listening on \(Control.socketPath)")
+            } catch {
+                print("[control] couldn't listen on \(Control.socketPath): \(error)")
+            }
+        } else if !wanted, let server = controlServer {
+            server.stop()
+            controlServer = nil
+            print("[control] stopped")
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        controlServer?.stop()
     }
 
     // MARK: - Config
@@ -102,6 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let changed = loaded != config
         config = loaded
         if changed { controllers.forEach { $0.apply(config) } }
+        updateControlServer()
         for d in diagnostics { print("[config] \(Config.fileURL.path): \(d)") }
         if showErrors && !diagnostics.isEmpty { presentConfigErrors(diagnostics) }
     }
