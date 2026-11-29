@@ -37,9 +37,12 @@ public enum Control {
         public var run: String?
         public var cwd: String?
         public var path: String?
+        /// `new-tab`/`new-window`: a `[[profiles]]` name (nil = the default profile).
+        public var profile: String?
 
         public init(command: String, tab: Int? = nil, text: String? = nil, keys: [String]? = nil,
-                    run: String? = nil, cwd: String? = nil, path: String? = nil) {
+                    run: String? = nil, cwd: String? = nil, path: String? = nil, profile: String? = nil) {
+            self.profile = profile
             self.command = command
             self.tab = tab
             self.text = text
@@ -81,9 +84,12 @@ public enum Control {
         /// The foreground program when it isn't the tab's own process (vim, ssh…).
         public var program: String?
         public var focused: Bool
+        /// The tab's profile name.
+        public var profile: String?
 
         public init(id: Int, window: Int, title: String, cols: Int, rows: Int, pid: Int32?, cwd: String?,
-                    program: String?, focused: Bool) {
+                    program: String?, focused: Bool, profile: String? = nil) {
+            self.profile = profile
             self.id = id
             self.window = window
             self.title = title

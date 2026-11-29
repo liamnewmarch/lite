@@ -27,17 +27,18 @@ BIN_DIR ?= $(HOME)/.local/bin
 # CLT-only toolchains ship Swift Testing's macro plugin in a subdirectory SwiftPM doesn't search.
 TESTING_PLUGINS := $(shell xcode-select -p)/usr/lib/swift/host/plugins/testing
 
-# SwiftTerm is a git submodule; fetch it if the repo was cloned without --recurse-submodules.
-SWIFTTERM := Vendor/SwiftTerm/Package.swift
+# SwiftTerm and swift-toml are git submodules; fetch them if the repo was cloned without
+# --recurse-submodules.
+SUBMODULES := Vendor/SwiftTerm/Package.swift Vendor/swift-toml/Package.swift
 
 .PHONY: all app build run open debug test install uninstall icon clean
 
 all: app
 
-$(SWIFTTERM):
-	git submodule update --init --depth 1 Vendor/SwiftTerm
+$(SUBMODULES):
+	git submodule update --init --depth 1
 
-build: $(SWIFTTERM)
+build: $(SUBMODULES)
 	swift build $(SWIFT_FLAGS)
 
 app: build $(ICON)
@@ -62,7 +63,7 @@ open: app
 debug:
 	$(MAKE) app CONFIG=debug
 
-test: $(SWIFTTERM)
+test: $(SUBMODULES)
 	swift test $(if $(wildcard $(TESTING_PLUGINS)),-Xswiftc -plugin-path -Xswiftc $(TESTING_PLUGINS))
 
 install:

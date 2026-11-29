@@ -52,13 +52,13 @@ enum CLI {
             if opts.json { printJSON(reply.tabs ?? []); return }
             for t in reply.tabs ?? [] {
                 let flags = [t.focused ? "focused" : nil, t.program.map { "running \($0)" }].compactMap { $0 }
-                print("\(t.id)\twindow \(t.window)\t\(t.cols)x\(t.rows)\t\(t.title)"
+                print("\(t.id)\twindow \(t.window)\t\(t.cols)x\(t.rows)\t\(t.profile ?? "")\t\(t.title)"
                       + (flags.isEmpty ? "" : "\t(\(flags.joined(separator: ", ")))"))
             }
 
         case "new-tab", "new-window":
             let reply = send(.init(command: command, tab: opts.tab, run: opts.value("--command"),
-                                   cwd: opts.value("--cwd").map(absolute)))
+                                   cwd: opts.value("--cwd").map(absolute), profile: opts.value("--profile")))
             if opts.json { printJSON(reply.tab); return }
             if let id = reply.tab?.id { print(id) }
 
@@ -131,7 +131,7 @@ enum CLI {
                 } else if a == "--" {
                     positional += args[(i + 1)...]
                     break
-                } else if ["-t", "--tab", "--command", "--cwd", "--timeout"].contains(a) {
+                } else if ["-t", "--tab", "--command", "--cwd", "--timeout", "--profile"].contains(a) {
                     guard i + 1 < args.count else { CLI.fail("\(a) needs a value") }
                     named[a == "--tab" ? "-t" : a] = args[i + 1]
                     i += 1
@@ -240,8 +240,9 @@ enum CLI {
 
     Controlling the running app (needs `control-socket = true` in the config):
       lite list [--json]                           tabs: id, window, size, title
-      lite new-window [--command CMD] [--cwd DIR]  open a window; prints the new tab's id
-      lite new-tab [-t ID] [--command CMD] [--cwd DIR]
+      lite new-window [--profile NAME] [--command CMD] [--cwd DIR]
+                                                   open a window; prints the new tab's id
+      lite new-tab [-t ID] [--profile NAME] [--command CMD] [--cwd DIR]
                                                    open a tab next to tab ID (default: the focused one)
       lite send-text -t ID TEXT                    type text (no Enter: use send-keys enter)
       lite send-keys -t ID KEY...                  press keys, e.g. enter ctrl+c shift+tab cmd+k up f5

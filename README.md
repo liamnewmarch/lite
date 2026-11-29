@@ -24,4 +24,4 @@ make install    # installs to /Applications
 `lite help` lists commands for scripting it (opening tabs, typing, reading the screen), which
 needs `control-socket = true` in the config.
 
-Settings live in `~/.config/lite/config`. Open them from Lite › Settings… (⌘,).
+Settings live in `~/.config/lite/config.toml` (TOML 1.1). Open them from Lite › Settings… (⌘,).

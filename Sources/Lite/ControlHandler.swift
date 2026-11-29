@@ -27,15 +27,21 @@ enum ControlHandler {
         case "list":
             return Control.Response(tabs: tabs.map(info))
 
-        case "new-window":
-            let controller = app.newWindow(command: request.run, directory: request.cwd)
-            return Control.Response(tab: info(controller))
-
-        case "new-tab":
-            guard let anchor = target() else {
-                return Control.Response(tab: info(app.newWindow(command: request.run, directory: request.cwd)))
+        case "new-window", "new-tab":
+            // The default profile can be asked for by name too (nil internally).
+            var profile = request.profile
+            if let name = profile {
+                guard app.configFile.allProfiles.contains(where: { $0.profileName == name }) else {
+                    let names = app.configFile.allProfiles.map(\.profileName).joined(separator: ", ")
+                    return .failure("no profile \"\(name)\" (profiles: \(names))")
+                }
+                if name == app.configFile.defaultProfile.profileName { profile = nil }
             }
-            guard let controller = anchor.addTab(directory: request.cwd ?? anchor.currentDirectory, command: request.run) else {
+            guard request.command == "new-tab", let anchor = target() else {
+                return Control.Response(tab: info(app.newWindow(command: request.run, directory: request.cwd, profile: profile)))
+            }
+            guard let controller = anchor.addTab(directory: request.cwd ?? anchor.currentDirectory, command: request.run,
+                                                 profile: profile) else {
                 return .failure("couldn't open a tab")
             }
             return Control.Response(tab: info(controller))
@@ -112,7 +118,8 @@ enum ControlHandler {
         return Control.TabInfo(id: c.tabID, window: first?.tabID ?? c.tabID, title: c.window?.title ?? "",
                                cols: engine?.cols ?? 0, rows: engine?.rows ?? 0, pid: c.session?.pid,
                                cwd: c.currentDirectory, program: c.runningProgram,
-                               focused: c.window?.isKeyWindow ?? false)
+                               focused: c.window?.isKeyWindow ?? false,
+                               profile: c.profileName ?? (NSApp.delegate as? AppDelegate)?.config.profileName)
     }
 
     private static func screen(_ c: TerminalWindowController) -> Control.Screen {

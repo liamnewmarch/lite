@@ -2,3 +2,7 @@
 	path = Vendor/SwiftTerm
 	url = https://github.com/migueldeicaza/SwiftTerm.git
 	shallow = true
+[submodule "Vendor/swift-toml"]
+	path = Vendor/swift-toml
+	url = https://github.com/mattt/swift-toml.git
+	shallow = true

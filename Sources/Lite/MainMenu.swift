@@ -56,10 +56,26 @@ enum MainMenu {
         return menu
     }
 
+    static let profileItemPrefix = "lite.profile."
+    static let newWindowWithProfileID = NSUserInterfaceItemIdentifier(profileItemPrefix + "new-window")
+    static let newTabWithProfileID = NSUserInterfaceItemIdentifier(profileItemPrefix + "new-tab")
+
     private static func fileMenu() -> NSMenu {
         let menu = NSMenu(title: "Shell")
         menu.addItem(item("New Window", #selector(AppDelegate.newWindow(_:)), "n"))
         menu.addItem(item("New Tab", #selector(NSResponder.newWindowForTab(_:)), "t"))
+        // Profile group: hidden until the config has [[profiles]] (AppDelegate fills it).
+        let separator = NSMenuItem.separator()
+        separator.identifier = NSUserInterfaceItemIdentifier(profileItemPrefix + "separator")
+        separator.isHidden = true
+        menu.addItem(separator)
+        for (title, id) in [("New Window with Profile", newWindowWithProfileID), ("New Tab with Profile", newTabWithProfileID)] {
+            let group = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            group.identifier = id
+            group.submenu = NSMenu(title: title)
+            group.isHidden = true
+            menu.addItem(group)
+        }
         menu.addItem(.separator())
         menu.addItem(item("Close Tab", #selector(NSWindow.performClose(_:)), "w"))
         menu.addItem(item("Close Window", #selector(TerminalWindowController.closeWindowGroup(_:)), "w", [.command, .shift]))

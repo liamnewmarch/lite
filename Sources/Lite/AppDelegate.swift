@@ -8,7 +8,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var controllers: [TerminalWindowController] = []
     private var nextTabID = 1
     private var controlServer: Control.Server?
+    /// The default profile (the config's top level): app-wide settings live here.
     private(set) var config = Config()
+    /// All profiles, for tabs and the profile menus.
+    private(set) var configFile = ConfigFile()
     private var configWatcher: ConfigWatcher?
 
     /// `Lite -e "command"`: run a command in the first window instead of a shell
@@ -57,8 +60,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Windows
 
-    func makeController(frame: NSRect? = nil) -> TerminalWindowController {
-        let controller = TerminalWindowController(config: config, frame: frame, tabID: nextTabID)
+    /// A window/tab controller for `profile` (a `[[profiles]]` name; nil = default).
+    func makeController(frame: NSRect? = nil, profile: String? = nil) -> TerminalWindowController {
+        let settings = configFile.profile(named: profile)
+        let controller = TerminalWindowController(config: settings, frame: frame, tabID: nextTabID)
+        controller.profileName = profile == nil || settings.profileName != profile ? nil : profile
         nextTabID += 1
         controller.onClose = { [weak self, weak controller] in
             self?.controllers.removeAll { $0 === controller }
@@ -76,10 +82,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func newWindow(_ sender: Any?) { newWindow(command: nil) }
 
     @discardableResult
-    func newWindow(command: String?, title: String? = nil, directory: String? = nil) -> TerminalWindowController {
+    func newWindow(command: String?, title: String? = nil, directory: String? = nil,
+                   profile: String? = nil) -> TerminalWindowController {
         let directory = directory ?? keyController?.currentDirectory
-        let controller = makeController()
-        if config.windowMaximize, let window = controller.window,
+        let controller = makeController(profile: profile)
+        if configFile.profile(named: profile).windowMaximize, let window = controller.window,
            let screen = NSApp.keyWindow?.screen ?? NSScreen.main {
             // Like zooming (double-clicking the title bar): fill the screen, minus the
             // menu bar and Dock. Not full screen mode.
@@ -90,6 +97,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.showWindow(nil)
         controller.start(directory: directory, command: command, title: title)
         return controller
+    }
+
+    /// Shell > New Window with Profile > (name in `representedObject`).
+    @objc func newWindowWithProfile(_ sender: NSMenuItem) {
+        newWindow(command: nil, profile: sender.representedObject as? String)
+    }
+
+    /// Shell > New Tab with Profile > : a tab in the key window, or a new window.
+    @objc func newTabWithProfile(_ sender: NSMenuItem) {
+        let profile = sender.representedObject as? String
+        if let key = keyController {
+            key.addTab(directory: key.currentDirectory, profile: profile)
+        } else {
+            newWindow(command: nil, profile: profile)
+        }
+    }
+
+    /// Shows the profile menu group only when there are `[[profiles]]`, listing the
+    /// default profile first. `representedObject` is nil for the default.
+    private func updateProfileMenus() {
+        guard let shell = NSApp.mainMenu?.items.first(where: { $0.submenu?.title == "Shell" })?.submenu else { return }
+        let hidden = configFile.profiles.isEmpty
+        for item in shell.items where item.identifier?.rawValue.hasPrefix(MainMenu.profileItemPrefix) == true {
+            item.isHidden = hidden
+            guard let submenu = item.submenu else { continue }
+            let action = item.identifier == MainMenu.newTabWithProfileID
+                ? #selector(newTabWithProfile(_:)) : #selector(newWindowWithProfile(_:))
+            submenu.removeAllItems()
+            for (i, profile) in configFile.allProfiles.enumerated() {
+                let entry = NSMenuItem(title: profile.profileName, action: action, keyEquivalent: "")
+                entry.target = self
+                entry.representedObject = i == 0 ? nil : profile.profileName
+                submenu.addItem(entry)
+                if i == 0 && configFile.profiles.count > 0 { submenu.addItem(.separator()) }
+            }
+        }
     }
 
     /// Cmd-T when no window is key (e.g. all windows closed). When a window is key,
@@ -124,13 +167,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Config
 
     private func loadConfig(showErrors: Bool) {
-        var (loaded, diagnostics) = Config.load()
-        let (_, fontWarning) = loaded.makeFont()
-        if let fontWarning { diagnostics.append(.init(line: 0, message: fontWarning)) }
-        let changed = loaded != config
-        config = loaded
-        if changed { controllers.forEach { $0.apply(config) } }
+        var (loaded, diagnostics) = ConfigFile.load()
+        var checkedFonts: Set<String> = []
+        for profile in loaded.allProfiles where checkedFonts.insert(profile.fontFamily ?? "").inserted {
+            if let warning = profile.makeFont().1 {
+                let who = profile.profileName == loaded.defaultProfile.profileName ? "" : "[[profiles]] \"\(profile.profileName)\": "
+                diagnostics.append(.init(line: 0, message: who + warning))
+            }
+        }
+        let changed = loaded != configFile
+        configFile = loaded
+        config = loaded.defaultProfile
+        if changed { controllers.forEach { $0.apply(loaded.profile(named: $0.profileName)) } }
         updateControlServer()
+        updateProfileMenus()
         for d in diagnostics { print("[config] \(Config.fileURL.path): \(d)") }
         if showErrors && !diagnostics.isEmpty { presentConfigErrors(diagnostics) }
     }

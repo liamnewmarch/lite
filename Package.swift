@@ -2,11 +2,15 @@
 import PackageDescription
 
 // Lite — [Li]am's [T]erminal [E]mulator.
-// Apple Silicon / macOS 27+ only. No package dependencies: SwiftTerm is a git
-// submodule (Vendor/SwiftTerm) compiled as a target below.
+// Apple Silicon / macOS 27+ only. Dependencies are git submodules, nothing is fetched:
+// SwiftTerm (Vendor/SwiftTerm) is compiled as a target below; swift-toml
+// (Vendor/swift-toml, MIT, Mattt; TOML 1.1 via a bundled toml++) is a local package.
 let package = Package(
     name: "Lite",
     platforms: [.macOS("27.0")],
+    dependencies: [
+        .package(path: "Vendor/swift-toml"),
+    ],
     targets: [
         // SwiftTerm (MIT, Miguel de Icaza): the VT parser + screen state only; its views are
         // never used. Imported only by Sources/TermCore/SwiftTermEngine.swift (the engine) and
@@ -41,7 +45,7 @@ let package = Package(
         // Terminal model + PTY. No AppKit/Metal.
         .target(
             name: "TermCore",
-            dependencies: ["CPty", "SwiftTerm"],
+            dependencies: ["CPty", "SwiftTerm", .product(name: "TOML", package: "swift-toml")],
             path: "Sources/TermCore"
         ),
 

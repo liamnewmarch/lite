@@ -13,6 +13,8 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     var onClose: (() -> Void)?
     /// Stable id for the control interface (`lite list`, `-t`), unique for this run.
     let tabID: Int
+    /// The `[[profiles]]` entry this tab uses; nil = the default profile (top level).
+    var profileName: String?
 
     let terminalView: TerminalView
     private(set) var session: TerminalSession?
@@ -173,9 +175,10 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
 
     /// Opens a tab next to this one running `command` (see `start`), or the default.
     @discardableResult
-    func addTab(directory: String? = nil, command: String? = nil, title: String? = nil) -> TerminalWindowController? {
+    func addTab(directory: String? = nil, command: String? = nil, title: String? = nil,
+                profile: String? = nil) -> TerminalWindowController? {
         guard let window, let delegate = NSApp.delegate as? AppDelegate else { return nil }
-        let controller = delegate.makeController(frame: window.frame)
+        let controller = delegate.makeController(frame: window.frame, profile: profile)
         guard let newWindow = controller.window else { return nil }
         window.addTabbedWindow(newWindow, ordered: .above)
         newWindow.makeKeyAndOrderFront(nil)

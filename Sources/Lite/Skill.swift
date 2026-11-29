@@ -15,7 +15,7 @@ enum Skill {
 
     ## Before you start
 
-    - The socket must be on: `control-socket = true` in `~/.config/lite/config`. If a
+    - The socket must be on: `control-socket = true` in `~/.config/lite/config.toml`. If a
       command says "Lite isn't running, or its control socket is off", tell the person.
       Do not edit their config yourself unless they ask.
     - To test a build of Lite itself (in the Lite repo), run your own instance on its
@@ -46,6 +46,7 @@ enum Skill {
     | Open a window running a command | `id=$(lite new-window --command 'htop')` |
     | Open a shell in a window | `id=$(lite new-window --cwd "$PWD")` |
     | Open a tab beside another | `lite new-tab -t "$id" --command 'tail -f log'` |
+    | Use one of the person's profiles | `lite new-window --profile Work` (`lite list` shows each tab's) |
     | Type text | `lite send-text -t "$id" 'echo hello'` then `lite send-keys -t "$id" enter` |
     | Press keys | `lite send-keys -t "$id" ctrl+c` (several: `up up enter`) |
     | Read the screen | `lite read-screen -t "$id"` (`--json`: cursor, title, modes) |

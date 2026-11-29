@@ -49,8 +49,8 @@ import Testing
         } else {
             Issue.record("a bare chord should be rejected")
         }
-        let (c, d) = Config.parse("keybind = cmd+k = key:ctrl+k\nkeybind = nope\nkeybind = cmd+l = key:ctrl+l")
-        #expect(c.keyBindings.count == 2)
-        #expect(d.map(\.line) == [2])
+        let (file, d) = ConfigFile.parse("[keybind]\n'cmd+k' = 'key:ctrl+k'\n'cmd+j' = 'nope'\n'cmd+l' = 'key:ctrl+l'")
+        #expect(file.defaultProfile.keyBindings.count == 2)
+        #expect(d.count == 1)
     }
 }

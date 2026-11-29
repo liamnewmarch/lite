@@ -36,8 +36,13 @@ public struct KeyBinding: Sendable, Equatable {
         guard let eq = value.firstIndex(of: "=") else {
             return .failure(.init("expected <trigger> = <action>, e.g. cmd+k = key:ctrl+k"))
         }
-        let triggerText = value[..<eq].trimmingCharacters(in: .whitespaces)
-        let actionText = value[value.index(after: eq)...].trimmingCharacters(in: .whitespaces)
+        return parse(trigger: String(value[..<eq]), action: String(value[value.index(after: eq)...]))
+    }
+
+    /// Parses a binding given as its two parts (a `[keybind]` entry in the config).
+    public static func parse(trigger triggerText: String, action actionText: String) -> Result<KeyBinding, ParseError> {
+        let triggerText = triggerText.trimmingCharacters(in: .whitespaces)
+        let actionText = actionText.trimmingCharacters(in: .whitespaces)
         guard let trigger = KeyChord(triggerText) else {
             return .failure(.init("unrecognised shortcut \"\(triggerText)\""))
         }
