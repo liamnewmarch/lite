@@ -68,6 +68,8 @@ public enum ConfigSchema {
                 schema: ["type": "boolean", "default": false], example: .boolean(true)),
         Setting(key: "window-maximise", description: "Same as window-maximize.",
                 schema: ["type": "boolean"], example: .boolean(false)),
+        Setting(key: "inherit-working-directory", description: "Start new tabs and windows in the focused tab's directory instead of your home directory. Default: false. In a profile, the new tab's profile decides.",
+                schema: ["type": "boolean", "default": false], example: .boolean(true)),
         Setting(key: "command", description: "Program to run in new tabs instead of your login shell: a full path then arguments, as a command line ('/opt/homebrew/bin/fish -l') or a list (['/opt/homebrew/bin/fish', '-l']). Run directly, not through a shell.",
                 schema: ["anyOf": [["type": "string"], ["type": "array", "items": ["type": "string"], "minItems": 1]]],
                 example: .array([.string("/bin/sh"), .string("-l")])),

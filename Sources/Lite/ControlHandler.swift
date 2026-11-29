@@ -40,7 +40,9 @@ enum ControlHandler {
             guard request.command == "new-tab", let anchor = target() else {
                 return Control.Response(tab: info(app.newWindow(command: request.run, directory: request.cwd, profile: profile)))
             }
-            guard let controller = anchor.addTab(directory: request.cwd ?? anchor.currentDirectory, command: request.run,
+            let inherit = app.configFile.profile(named: profile).inheritWorkingDirectory
+            guard let controller = anchor.addTab(directory: request.cwd ?? (inherit ? anchor.currentDirectory : nil),
+                                                 command: request.run,
                                                  profile: profile) else {
                 return .failure("couldn't open a tab")
             }

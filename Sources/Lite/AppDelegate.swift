@@ -84,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @discardableResult
     func newWindow(command: String?, title: String? = nil, directory: String? = nil,
                    profile: String? = nil) -> TerminalWindowController {
-        let directory = directory ?? keyController?.currentDirectory
+        let directory = directory ?? inheritedDirectory(profile: profile)
         let controller = makeController(profile: profile)
         if configFile.profile(named: profile).windowMaximize, let window = controller.window,
            let screen = NSApp.keyWindow?.screen ?? NSScreen.main {
@@ -99,6 +99,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return controller
     }
 
+    /// Where a new tab/window for `profile` starts: the focused tab's directory if that
+    /// profile has `inherit-working-directory`, else nil (home).
+    func inheritedDirectory(profile: String?) -> String? {
+        configFile.profile(named: profile).inheritWorkingDirectory ? keyController?.currentDirectory : nil
+    }
+
     /// Shell > New Window with Profile > (name in `representedObject`).
     @objc func newWindowWithProfile(_ sender: NSMenuItem) {
         newWindow(command: nil, profile: sender.representedObject as? String)
@@ -108,7 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func newTabWithProfile(_ sender: NSMenuItem) {
         let profile = sender.representedObject as? String
         if let key = keyController {
-            key.addTab(directory: key.currentDirectory, profile: profile)
+            key.addTab(directory: inheritedDirectory(profile: profile), profile: profile)
         } else {
             newWindow(command: nil, profile: profile)
         }

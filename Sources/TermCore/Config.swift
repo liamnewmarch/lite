@@ -45,6 +45,9 @@ public struct Config: Sendable, Equatable {
     public var windowHeight: Int?
     /// `window-maximize`: new windows fill the screen (not full screen mode).
     public var windowMaximize = false
+    /// `inherit-working-directory`: new tabs/windows start in the focused tab's directory
+    /// instead of home. Off by default.
+    public var inheritWorkingDirectory = false
     /// `control-socket`: listen for `lite` commands (open tabs, type, read the screen).
     /// Off by default: sending keys to a shell runs commands.
     public var controlSocket = false
@@ -180,6 +183,8 @@ public struct Config: Sendable, Equatable {
                 if let b = bool() { quitAfterLastWindowClosed = b }
             case "control-socket":
                 if let b = bool() { controlSocket = b }
+            case "inherit-working-directory":
+                if let b = bool() { inheritWorkingDirectory = b }
             case "command":
                 // A command line ('/opt/homebrew/bin/fish -l') or argv (['/opt/homebrew/bin/fish', '-l']).
                 var argv: [String]
@@ -337,6 +342,10 @@ public struct Config: Sendable, Equatable {
     # window-width = 100
     # window-height = 30
     # window-maximize = false
+
+    # Start new tabs and windows in the focused tab's directory, instead of your
+    # home directory. (Per profile: the new tab's profile decides.)
+    # inherit-working-directory = false
 
     # Program to run in new tabs instead of your login shell: a full path, then any
     # arguments, as a command line or a list. It's run directly, not through a shell,

@@ -168,9 +168,11 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
     // MARK: - Tabs
 
     /// Cmd-T, and the "+" button in the tab bar (AppKit shows it when this is implemented).
-    /// The new tab starts in this tab's current directory.
+    /// The new tab starts in home, or in this tab's directory with `inherit-working-directory`.
     override func newWindowForTab(_ sender: Any?) {
-        addTab(directory: currentDirectory)
+        // The focused tab's directory only with `inherit-working-directory` (default profile).
+        let inherit = (NSApp.delegate as? AppDelegate)?.configFile.defaultProfile.inheritWorkingDirectory ?? false
+        addTab(directory: inherit ? currentDirectory : nil)
     }
 
     /// Opens a tab next to this one running `command` (see `start`), or the default.
