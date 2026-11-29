@@ -3,8 +3,9 @@ import TOML
 
 /// A JSON Schema for `config.toml`, so editors complete and check settings: Helix and
 /// others through a TOML language server (tombi, taplo) that reads the file's
-/// `#:schema ./config.schema.json` line. The app writes it next to the config
-/// (`ConfigSchema.write`), so it always matches the installed version.
+/// `#:schema file:///…/Lite.app/Contents/Resources/config.schema.json` line. It ships
+/// inside the app (`make` runs `lite config-schema` into the bundle before signing), so
+/// it always matches that version of Lite and the config folder holds only your files.
 ///
 /// `settings` is the single list of settings it's built from. Tests apply each
 /// `example` through `Config.apply`, so the schema can't name a setting Lite doesn't
@@ -123,18 +124,8 @@ public enum ConfigSchema {
         return data + Data("\n".utf8)
     }
 
-    public static var fileURL: URL { Config.directory().appendingPathComponent("config.schema.json") }
-
-    /// Writes the schema next to the config, if the directory exists and the content
-    /// differs. Returns an error message, or nil.
-    @discardableResult
-    public static func write(to url: URL = fileURL) -> String? {
-        guard FileManager.default.fileExists(atPath: url.deletingLastPathComponent().path) else { return nil }
-        let data = json
-        if (try? Data(contentsOf: url)) == data { return nil }
-        do { try data.write(to: url, options: .atomic) } catch { return "couldn't write \(url.path): \(error)" }
-        return nil
-    }
+    /// Where an installed Lite keeps its schema (`make` writes it into the bundle).
+    public static let defaultURL = "file:///Applications/Lite.app/Contents/Resources/config.schema.json"
 }
 
 /// A JSON value, written with literals (Sendable, unlike `[String: Any]`).

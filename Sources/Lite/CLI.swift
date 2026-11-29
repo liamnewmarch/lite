@@ -47,7 +47,9 @@ enum CLI {
         case "install-skill":
             installSkill()
         case "config-schema":
-            FileHandle.standardOutput.write(ConfigSchema.json)
+            do { try FileHandle.standardOutput.write(contentsOf: ConfigSchema.json) } catch {
+                fail("couldn't write the schema: \(error.localizedDescription)")
+            }
 
         case "list":
             let reply = send(.init(command: "list"))
@@ -239,7 +241,7 @@ enum CLI {
       lite --version
       lite --skill                 instructions for AI agents driving Lite
       lite install-skill           add a Claude Code skill (~/.claude/skills/lite) pointing at --skill
-      lite config-schema           print the config's JSON Schema (Lite also keeps it next to config.toml)
+      lite config-schema           print the config's JSON Schema (also in Lite.app/Contents/Resources)
 
     Controlling the running app (needs `control-socket = true` in the config):
       lite list [--json]                           tabs: id, window, size, title

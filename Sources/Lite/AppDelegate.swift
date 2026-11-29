@@ -173,7 +173,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Config
 
     private func loadConfig(showErrors: Bool) {
-        if let error = ConfigSchema.write() { print("[config] \(error)") }
         var (loaded, diagnostics) = ConfigFile.load()
         var checkedFonts: Set<String> = []
         for profile in loaded.allProfiles where checkedFonts.insert(profile.fontFamily ?? "").inserted {
@@ -240,8 +239,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !fm.fileExists(atPath: url.path) else { return url }
         do {
             try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Config.template.write(to: url, atomically: true, encoding: .utf8)
-            ConfigSchema.write()
+            // The schema ships in the bundle (Contents/Resources/config.schema.json, made by `make`).
+            let schema = Bundle.main.url(forResource: "config.schema", withExtension: "json")?.absoluteString
+                ?? ConfigSchema.defaultURL
+            try Config.template(schemaURL: schema).write(to: url, atomically: true, encoding: .utf8)
         } catch {
             print("[config] couldn't create \(url.path): \(error)")
             return nil

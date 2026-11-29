@@ -290,12 +290,15 @@ public struct Config: Sendable, Equatable {
     // MARK: - Template
 
     /// Written by Settings… when no config file exists. Everything commented out = defaults.
-    public static let template = #"""
-    #:schema ./config.schema.json
+    /// `schemaURL` is the running app's bundled schema.
+    public static func template(schemaURL: String = ConfigSchema.defaultURL) -> String {
+        "#:schema \(schemaURL)\n\n" + templateBody
+    }
 
+    private static let templateBody = #"""
     # Lite configuration (TOML 1.1). Changes apply as soon as you save.
-    # The #:schema line above gives editors completion and checking (Helix: install
-    # the tombi language server). Lite keeps config.schema.json up to date.
+    # The #:schema line above points at the JSON Schema inside Lite.app, for completion
+    # and checking in editors (Helix: install the tombi language server).
     # Settings at the top level are the default profile; [[profiles]] at the end
     # of the file add more (Shell > New Tab with Profile).
 

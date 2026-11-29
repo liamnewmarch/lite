@@ -19,7 +19,7 @@ private func messages(_ d: [Config.Diagnostic]) -> [String] { d.map(\.message) }
     }
 
     @Test func templateParsesToDefaults() {
-        let (file, d) = ConfigFile.parse(Config.template)
+        let (file, d) = ConfigFile.parse(Config.template())
         #expect(d.isEmpty)
         #expect(file == ConfigFile())
     }
@@ -248,11 +248,12 @@ private func messages(_ d: [Config.Diagnostic]) -> [String] { d.map(\.message) }
     @Test func templateUsesOnlySchemaSettings() throws {
         let keys = Set(ConfigSchema.settings.map(\.key)).union(["profiles"])
         let regex = try NSRegularExpression(pattern: #"^# ([a-z-]+) = "#, options: .anchorsMatchLines)
-        let t = Config.template
+        let t = Config.template()
         let used = regex.matches(in: t, range: NSRange(t.startIndex..., in: t)).map { String(t[Range($0.range(at: 1), in: t)!]) }
         #expect(!used.isEmpty)
         for key in used { #expect(keys.contains(key), "template uses \(key)") }
-        #expect(t.hasPrefix("#:schema ./config.schema.json\n\n"))
+        #expect(t.hasPrefix("#:schema file:///Applications/Lite.app/Contents/Resources/config.schema.json\n\n"))
+        #expect(Config.template(schemaURL: "file:///x.json").hasPrefix("#:schema file:///x.json\n\n"))
     }
 
     @Test func schemaIsValidJSONAndAsksForTOML11() throws {
