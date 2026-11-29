@@ -36,7 +36,7 @@ enum CLI {
     // MARK: - Commands
 
     private static func run(_ command: String, _ rest: [String]) {
-        var opts = Options(rest)
+        let opts = Options(rest)
         switch command {
         case "help", "--help", "-h":
             print(help)
