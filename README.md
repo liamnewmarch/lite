@@ -25,3 +25,5 @@ make install    # installs to /Applications
 needs `control-socket = true` in the config.
 
 Settings live in `~/.config/lite/config.toml` (TOML 1.1). Open them from Lite › Settings… (⌘,).
+Lite keeps a JSON Schema next to it, so editors with a TOML language server (such as
+[tombi](https://tombi-toml.github.io/tombi/)) can complete and check settings.

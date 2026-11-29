@@ -13,7 +13,7 @@ import TermCore
 /// (`Lite.app` from the Dock, `make run`, `--snapshot`, `-e`…).
 enum CLI {
     static let commands: Set<String> = [
-        "help", "--help", "-h", "--version", "version", "--skill", "install-skill",
+        "help", "--help", "-h", "--version", "version", "--skill", "install-skill", "config-schema",
         "list", "new-tab", "new-window", "send-text", "send-keys", "read-screen", "wait-for", "screenshot", "close",
     ]
 
@@ -46,6 +46,8 @@ enum CLI {
             print(Skill.text)
         case "install-skill":
             installSkill()
+        case "config-schema":
+            FileHandle.standardOutput.write(ConfigSchema.json)
 
         case "list":
             let reply = send(.init(command: "list"))
@@ -237,6 +239,7 @@ enum CLI {
       lite --version
       lite --skill                 instructions for AI agents driving Lite
       lite install-skill           add a Claude Code skill (~/.claude/skills/lite) pointing at --skill
+      lite config-schema           print the config's JSON Schema (Lite also keeps it next to config.toml)
 
     Controlling the running app (needs `control-socket = true` in the config):
       lite list [--json]                           tabs: id, window, size, title

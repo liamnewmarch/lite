@@ -226,3 +226,42 @@ private func messages(_ d: [Config.Diagnostic]) -> [String] { d.map(\.message) }
         #expect(Config.Diagnostic(line: 0, message: "font missing").description == "font missing")
     }
 }
+
+@Suite struct ConfigSchemaTests {
+    @Test func everySchemaSettingIsUnderstood() {
+        for s in ConfigSchema.settings {
+            let (file, d) = ConfigFile.parse("")
+            var c = file.defaultProfile
+            var diagnostics = d
+            c.apply([s.key: s.example], context: "", isProfile: false, diagnostics: &diagnostics)
+            #expect(diagnostics.isEmpty, "\(s.key): \(diagnostics.map(\.message))")
+            if s.appWide {
+                var p = Config()
+                var pd: [Config.Diagnostic] = []
+                p.apply([s.key: s.example], context: "", isProfile: true, diagnostics: &pd)
+                #expect(pd.count == 1, "\(s.key) should be top level only")
+            }
+        }
+        #expect(Set(ConfigSchema.settings.filter(\.appWide).map(\.key)) == Config.appWideKeys)
+    }
+
+    @Test func templateUsesOnlySchemaSettings() throws {
+        let keys = Set(ConfigSchema.settings.map(\.key)).union(["profiles"])
+        let regex = try NSRegularExpression(pattern: #"^# ([a-z-]+) = "#, options: .anchorsMatchLines)
+        let t = Config.template
+        let used = regex.matches(in: t, range: NSRange(t.startIndex..., in: t)).map { String(t[Range($0.range(at: 1), in: t)!]) }
+        #expect(!used.isEmpty)
+        for key in used { #expect(keys.contains(key), "template uses \(key)") }
+        #expect(t.hasPrefix("#:schema ./config.schema.json\n\n"))
+    }
+
+    @Test func schemaIsValidJSONAndAsksForTOML11() throws {
+        let doc = try #require(try JSONSerialization.jsonObject(with: ConfigSchema.json) as? [String: Any])
+        #expect(doc["x-tombi-toml-version"] as? String == "v1.1.0")
+        let props = try #require(doc["properties"] as? [String: Any])
+        #expect(props["font-size"] != nil && props["profiles"] != nil)
+        let profiles = try #require((props["profiles"] as? [String: Any])?["items"] as? [String: Any])
+        let profileProps = try #require(profiles["properties"] as? [String: Any])
+        #expect(profileProps["control-socket"] == nil && profileProps["font-size"] != nil)
+    }
+}

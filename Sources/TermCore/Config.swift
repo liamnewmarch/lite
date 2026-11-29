@@ -286,7 +286,11 @@ public struct Config: Sendable, Equatable {
 
     /// Written by Settings… when no config file exists. Everything commented out = defaults.
     public static let template = #"""
+    #:schema ./config.schema.json
+
     # Lite configuration (TOML 1.1). Changes apply as soon as you save.
+    # The #:schema line above gives editors completion and checking (Helix: install
+    # the tombi language server). Lite keeps config.schema.json up to date.
     # Settings at the top level are the default profile; [[profiles]] at the end
     # of the file add more (Shell > New Tab with Profile).
 
