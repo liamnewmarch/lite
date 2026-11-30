@@ -35,6 +35,14 @@ extension TerminalView: @MainActor NSTextInputClient, @MainActor TerminalKeyboar
             send(bytes(for: binding, session: session))
             return
         }
+        // A Cmd shortcut only gets here when no binding or menu item took it, e.g. an
+        // unbound Cmd-J, or Cmd-- when Smaller is disabled at the minimum font size. Cmd keys
+        // never go to the program (the router would type the letter, or send it as Super
+        // under the kitty protocol), so do what Mac apps do: beep.
+        if event.modifierFlags.contains(.command), !hasMarkedText() {
+            NSSound.beep()
+            return
+        }
         router.keyDown(event)
     }
 

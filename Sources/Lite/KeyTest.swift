@@ -81,6 +81,8 @@ enum KeyTest {
         key("ctrl+l", 37, "\u{C}", "l", .control),
         key("cmd+k", 40, "k", "k", .command),
         key("cmd+l", 37, "l", "l", .command),
+        key("cmd+j", 38, "j", "j", .command),        // unbound: nothing (beeps)
+        key("cmd+-", 27, "-", "-", .command),        // as when Smaller is disabled: nothing
         key("opt+b", 11, "∫", "b", .option),
         key("enter", 36, "\r"),
         key("shift+enter", 36, "\r", "\r", .shift),
