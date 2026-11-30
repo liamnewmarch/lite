@@ -3,13 +3,13 @@ import TOML
 
 /// A JSON Schema for `config.toml`, so editors complete and check settings: Helix and
 /// others through a TOML language server (tombi, taplo) that reads the file's
-/// `#:schema file:///…/Lite.app/Contents/Resources/config.schema.json` line. It ships
+/// `#:schema /Applications/Lite.app/Contents/Resources/config.schema.json` line. It ships
 /// inside the app (`make` runs `lite config-schema` into the bundle before signing), so
 /// it always matches that version of Lite and the config folder holds only your files.
 ///
 /// `settings` is the single list of settings it's built from. Tests apply each
 /// `example` through `Config.apply`, so the schema can't name a setting Lite doesn't
-/// understand, and check the template only uses settings listed here.
+/// understand, and check the README documents every one.
 public enum ConfigSchema {
     public struct Setting: Sendable {
         public var key: String
@@ -125,7 +125,7 @@ public enum ConfigSchema {
     }
 
     /// Where an installed Lite keeps its schema (`make` writes it into the bundle).
-    public static let defaultURL = "file:///Applications/Lite.app/Contents/Resources/config.schema.json"
+    public static let defaultPath = "/Applications/Lite.app/Contents/Resources/config.schema.json"
 }
 
 /// A JSON value, written with literals (Sendable, unlike `[String: Any]`).

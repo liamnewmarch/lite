@@ -24,6 +24,76 @@ make install    # installs to /Applications
 `lite help` lists commands for scripting it (opening tabs, typing, reading the screen), which
 needs `control-socket = true` in the config.
 
-Settings live in `~/.config/lite/config.toml` (TOML 1.1). Open them from Lite › Settings… (⌘,).
-Lite.app includes a JSON Schema for it, so editors with a TOML language server (such as
-[tombi](https://tombi-toml.github.io/tombi/)) can complete and check settings.
+## Config
+
+Settings live in `~/.config/lite/config.toml` ([TOML 1.1](https://toml.io/en/v1.1.0)). Open it with
+Lite › Settings… (⌘,), which creates it if needed. Changes apply as soon as you save.
+
+A new config starts with two lines:
+
+```toml
+#:schema /Applications/Lite.app/Contents/Resources/config.schema.json
+#:documentation https://github.com/liamnewmarch/lite#config
+```
+
+The schema ships inside Lite.app, so editors with a TOML language server (such as
+[tombi](https://tombi-toml.github.io/tombi/)) can complete, describe and check every setting.
+
+### Settings
+
+| Setting | Value | Default |
+| --- | --- | --- |
+| `font-family` | Font name, e.g. `'Menlo'` | System monospaced font (SF Mono) |
+| `font-size` | Points, 4–200 | `13` |
+| `background` | Colour, `'#rrggbb'` | `'#000000'` |
+| `foreground` | Colour | `'#d8d8dc'` |
+| `cursor-color` | Colour | `'#e8e8ec'` |
+| `cursor-text` | Colour of text under a block cursor | `'#000000'` |
+| `selection-background` | Colour | `'#3e4a63'` |
+| `selection-foreground` | Colour, or `''` to keep each cell's colour | `''` |
+| `palette` | The 16 ANSI colours (0–7 normal, 8–15 bright); set only the ones to change: `palette = { 1 = '#e0616b', 4 = '#6aa6e8' }` | Lite's palette |
+| `cursor-style` | `'block'`, `'bar'` or `'underline'` (programs can still change it) | `'block'` |
+| `cursor-blink` | `true` or `false` | `false` |
+| `option-as-meta` | Option sends ESC+key (for shell and Emacs shortcuts) instead of typing special characters: `'none'`, `'left'`, `'right'` or `'both'` | `'none'` |
+| `scrollback-limit` | Lines of scrollback per tab | `10000` |
+| `window-padding` | Space around the text: points (`12`), or a multiple of `font-size` (`'1em'`) | A few points |
+| `window-width` | New windows' width in columns, 10–1000 | 800 points |
+| `window-height` | New windows' height in rows, 2–500 | 500 points |
+| `window-maximize` | New windows fill the screen (not full screen mode) | `false` |
+| `inherit-working-directory` | New tabs and windows start in the focused tab's directory instead of your home directory | `false` |
+| `command` | Program to run instead of your login shell: a full path then arguments, as a command line or a list: `['/opt/homebrew/bin/fish', '-l']`. Run directly, not through a shell | Your login shell |
+| `control-socket` | Let the `lite` command control Lite (open tabs, type, read the screen). Typing into a shell runs commands, so it's off by default. Top level only | `false` |
+| `quit-after-last-window-closed` | Quit when the last window closes. Top level only | `false` |
+| `profile` | The profile's name (see below) | `'Default'` |
+
+### Key bindings
+
+Bindings go in a `[keybind]` table, after the top-level settings (everything below a `[table]` header
+belongs to it). Each maps a shortcut to an action, and takes priority over menu shortcuts.
+
+```toml
+[keybind]
+'cmd+k' = 'key:ctrl+k'      # send a key combination
+'shift+enter' = 'text:\e\r'  # send text, with \e, \xNN, \n, \r and \t escapes
+```
+
+Shortcuts are modifiers (`cmd`, `ctrl`, `opt`, `shift`) and a key: a character, or `up`, `down`,
+`left`, `right`, `home`, `end`, `pageup`, `pagedown`, `enter`, `tab`, `escape`, `backspace`,
+`delete`, `space`, `plus`, `equal` or `f1`–`f12`.
+
+### Profiles
+
+The top-level settings are the default profile. Each `[[profiles]]` table adds another, which starts
+from the default and changes only what it sets (`palette` and `keybind` change entry by entry). Open
+them from Shell › New Tab with Profile or New Window with Profile, or with
+`lite new-tab --profile Work`.
+
+```toml
+profile = 'Personal'           # names the default profile
+
+[[profiles]]
+profile = 'Work'
+background = '#0b1020'
+palette = { 4 = '#4f8cff' }
+command = '/opt/homebrew/bin/fish -l'
+```

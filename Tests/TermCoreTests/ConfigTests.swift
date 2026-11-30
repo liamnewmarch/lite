@@ -245,15 +245,28 @@ private func messages(_ d: [Config.Diagnostic]) -> [String] { d.map(\.message) }
         #expect(Set(ConfigSchema.settings.filter(\.appWide).map(\.key)) == Config.appWideKeys)
     }
 
-    @Test func templateUsesOnlySchemaSettings() throws {
-        let keys = Set(ConfigSchema.settings.map(\.key)).union(["profiles"])
-        let regex = try NSRegularExpression(pattern: #"^# ([a-z-]+) = "#, options: .anchorsMatchLines)
-        let t = Config.template()
-        let used = regex.matches(in: t, range: NSRange(t.startIndex..., in: t)).map { String(t[Range($0.range(at: 1), in: t)!]) }
-        #expect(!used.isEmpty)
-        for key in used { #expect(keys.contains(key), "template uses \(key)") }
-        #expect(t.hasPrefix("#:schema file:///Applications/Lite.app/Contents/Resources/config.schema.json\n\n"))
-        #expect(Config.template(schemaURL: "file:///x.json").hasPrefix("#:schema file:///x.json\n\n"))
+    @Test func templateIsTheSchemaAndDocsLink() {
+        #expect(Config.template() == """
+        #:schema /Applications/Lite.app/Contents/Resources/config.schema.json
+        #:documentation https://github.com/liamnewmarch/lite#config
+
+
+        """)
+        #expect(Config.template(schemaPath: "/x.json").hasPrefix("#:schema /x.json\n"))
+    }
+
+    /// The README's Config section is the settings reference (the template links to it).
+    @Test func readmeDocumentsEverySetting() throws {
+        let readme = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("README.md")
+        let text = try String(contentsOf: readme, encoding: .utf8)
+        let section = try #require(text.range(of: "## Config")).upperBound
+        let config = text[section...]
+        for s in ConfigSchema.settings where s.key != "window-maximise" {
+            #expect(config.contains("`\(s.key)`"), "README doesn't document \(s.key)")
+        }
+        #expect(config.contains("[[profiles]]") && config.contains("[keybind]"))
     }
 
     @Test func schemaIsValidJSONAndAsksForTOML11() throws {

@@ -204,7 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if alert.runModal() == .alertSecondButtonReturn { openSettings(nil) }
     }
 
-    /// Lite > Settings… (Cmd-,): creates the config file with commented defaults if
+    /// Lite > Settings… (Cmd-,): creates the config file (schema + docs link) if
     /// needed and opens it in `$EDITOR`, in a new tab of the current window.
     ///
     /// The editor runs through the login shell: an app started from the Dock doesn't
@@ -240,9 +240,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             // The schema ships in the bundle (Contents/Resources/config.schema.json, made by `make`).
-            let schema = Bundle.main.url(forResource: "config.schema", withExtension: "json")?.absoluteString
-                ?? ConfigSchema.defaultURL
-            try Config.template(schemaURL: schema).write(to: url, atomically: true, encoding: .utf8)
+            let schema = Bundle.main.url(forResource: "config.schema", withExtension: "json")?.path
+                ?? ConfigSchema.defaultPath
+            try Config.template(schemaPath: schema).write(to: url, atomically: true, encoding: .utf8)
         } catch {
             print("[config] couldn't create \(url.path): \(error)")
             return nil

@@ -289,102 +289,15 @@ public struct Config: Sendable, Equatable {
 
     // MARK: - Template
 
-    /// Written by Settings… when no config file exists. Everything commented out = defaults.
-    /// `schemaURL` is the running app's bundled schema.
-    public static func template(schemaURL: String = ConfigSchema.defaultURL) -> String {
-        "#:schema \(schemaURL)\n\n" + templateBody
+    /// Written by Settings… when no config file exists: just the schema (for completion
+    /// and checking in editors) and a link to the settings in the README.
+    /// `schemaPath` is the running app's bundled schema.
+    public static func template(schemaPath: String = ConfigSchema.defaultPath) -> String {
+        "#:schema \(schemaPath)\n#:documentation \(documentationURL)\n\n"
     }
 
-    private static let templateBody = #"""
-    # Lite configuration (TOML 1.1). Changes apply as soon as you save.
-    # The #:schema line above points at the JSON Schema inside Lite.app, for completion
-    # and checking in editors (Helix: install the tombi language server).
-    # Settings at the top level are the default profile; [[profiles]] at the end
-    # of the file add more (Shell > New Tab with Profile).
-
-    # Name of the default profile, shown in the profile menus.
-    # profile = 'Default'
-
-    # Font. Leave font-family unset for the system monospaced font (SF Mono).
-    # font-family = 'Menlo'
-    # font-size = 13
-
-    # Colours (#rrggbb).
-    # background = '#000000'
-    # foreground = '#d8d8dc'
-    # cursor-color = '#e8e8ec'
-    # cursor-text = '#000000'
-    # selection-background = '#3e4a63'
-    # selection-foreground = ''
-
-    # The 16 ANSI colours (0–7 normal, 8–15 bright). Set only the ones to change.
-    # palette = {
-    #   0 = '#2a2a2e', 1 = '#e0616b', 2 = '#8fc97a', 3 = '#e6c36b',
-    #   4 = '#6aa6e8', 5 = '#c58ae0', 6 = '#5fc6c9', 7 = '#c8c8cc',
-    #   8 = '#5c5c63', 9 = '#ff7a84', 10 = '#a8dc93', 11 = '#f2d688',
-    #   12 = '#8cbcf2', 13 = '#d6a6ee', 14 = '#7fdadd', 15 = '#f4f4f6',
-    # }
-
-    # Space around the text, on all four sides: points (e.g. 12), or a multiple of
-    # font-size (e.g. '1em', which follows font-size). Unset = a narrow default.
-    # window-padding = '1em'
-
-    # Cursor: 'block', 'bar' or 'underline'. Programs can still change it.
-    # cursor-style = 'block'
-    # cursor-blink = false
-
-    # Option key as Meta (sends ESC+key, for shell/emacs shortcuts) instead of
-    # typing special characters: 'none', 'left', 'right' or 'both'.
-    # option-as-meta = 'none'
-
-    # Lines of scrollback per tab (applies to new tabs).
-    # scrollback-limit = 10000
-
-    # Size of new windows, in columns and rows of text (unset = 800×500 points).
-    # Or fill the screen with window-maximize (not full screen mode).
-    # window-width = 100
-    # window-height = 30
-    # window-maximize = false
-
-    # Start new tabs and windows in the focused tab's directory, instead of your
-    # home directory. (Per profile: the new tab's profile decides.)
-    # inherit-working-directory = false
-
-    # Program to run in new tabs instead of your login shell: a full path, then any
-    # arguments, as a command line or a list. It's run directly, not through a shell,
-    # so add -l yourself if you want a login shell.
-    # command = '/opt/homebrew/bin/fish -l'
-
-    # Let the `lite` command (and agents using it) control Lite: open tabs, type into
-    # them, read the screen, take screenshots. Typing into a shell runs commands, so
-    # it's off by default. The socket is private to your user account. Top level only.
-    # control-socket = false
-
-    # Quit Lite when its last window closes (default: keep running, like most Mac
-    # apps). Top level only.
-    # quit-after-last-window-closed = false
-
-    # Key bindings: 'shortcut' = 'action'. The action is key:… to send a key
-    # combination (cmd can't be sent), or text:… to send text, with \e, \xNN, \n,
-    # \r, \t escapes. Bindings take priority over menu shortcuts (cmd+a below
-    # replaces Select All). Key names: a–z, 0–9, symbols, up, down, left, right,
-    # home, end, pageup, pagedown, enter, tab, escape, backspace, delete, space,
-    # plus, equal, f1–f12. Keep [keybind] after the top-level settings: everything
-    # below a [table] header belongs to it.
-    # [keybind]
-    # 'cmd+a' = 'key:ctrl+a'
-    # 'cmd+k' = 'key:ctrl+k'
-    # 'cmd+left' = 'text:\x01'
-
-    # Profiles: each starts from the settings above and changes only what it sets
-    # (palette and keybind change entry by entry). Each needs a name.
-    # [[profiles]]
-    # profile = 'Work'
-    # background = '#0b1020'
-    # palette = { 4 = '#4f8cff' }
-    # command = '/opt/homebrew/bin/fish -l'
-
-    """#
+    /// The settings reference (README).
+    public static let documentationURL = "https://github.com/liamnewmarch/lite#config"
 }
 
 /// The whole config file: the default profile (top level) and the `[[profiles]]`.
