@@ -105,13 +105,33 @@ enum ControlHandler {
         let view = tab.terminalView
         if down.modifierFlags.contains(.command) {
             if !view.performKeyEquivalent(with: down) {
-                // Menu items act on the key window (e.g. Cmd-T opens a tab there).
-                _ = NSApp.mainMenu?.performKeyEquivalent(with: down)
+                // A menu shortcut acts on the tab it was sent to (Cmd-= makes that tab's text
+                // bigger), through the tab's responder chain: view, window, window controller.
+                // Items that aren't per tab (Cmd-N) go through the menu as usual.
+                if let item = menuItem(for: down, in: NSApp.mainMenu), let action = item.action,
+                   view.tryToPerform(action, with: item) {
+                } else {
+                    _ = NSApp.mainMenu?.performKeyEquivalent(with: down)
+                }
             }
         } else {
             view.keyDown(with: down)
         }
         view.keyUp(with: up)
+    }
+
+    /// The enabled menu item whose shortcut matches `event`, searching submenus.
+    private static func menuItem(for event: NSEvent, in menu: NSMenu?) -> NSMenuItem? {
+        guard let menu, let key = event.charactersIgnoringModifiers?.lowercased() else { return nil }
+        let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        for item in menu.items {
+            if let found = menuItem(for: event, in: item.submenu) { return found }
+            if !item.keyEquivalent.isEmpty, item.keyEquivalent.lowercased() == key,
+               item.keyEquivalentModifierMask.intersection([.command, .shift, .option, .control]) == mods {
+                return item
+            }
+        }
+        return nil
     }
 
     private static func info(_ c: TerminalWindowController) -> Control.TabInfo {

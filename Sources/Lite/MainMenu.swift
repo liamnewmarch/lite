@@ -92,6 +92,16 @@ enum MainMenu {
 
     private static func viewMenu() -> NSMenu {
         let menu = NSMenu(title: "View")
+        // Font size, per tab. Cmd-= is the usual Bigger key (the + key unshifted); a hidden
+        // alternate also takes Cmd-+ (Cmd-Shift-=).
+        menu.addItem(item("Bigger", #selector(TerminalWindowController.increaseFontSize(_:)), "="))
+        let plus = item("Bigger", #selector(TerminalWindowController.increaseFontSize(_:)), "+")
+        plus.isHidden = true
+        plus.allowsKeyEquivalentWhenHidden = true
+        menu.addItem(plus)
+        menu.addItem(item("Smaller", #selector(TerminalWindowController.decreaseFontSize(_:)), "-"))
+        menu.addItem(item("Actual Size", #selector(TerminalWindowController.resetFontSize(_:)), "0"))
+        menu.addItem(.separator())
         menu.addItem(item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]))
         menu.addItem(.separator())
         menu.addItem(item("Toggle Debug Overlay", #selector(TerminalView.toggleDebugOverlay(_:)), "d", [.command, .option]))

@@ -9,7 +9,7 @@ import TermRender
 /// once the window has its final frame and layout (including the tab bar), so it
 /// starts at the right size instead of getting an immediate SIGWINCH.
 @MainActor
-final class TerminalWindowController: NSWindowController, NSWindowDelegate {
+final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
     var onClose: (() -> Void)?
     /// Stable id for the control interface (`lite list`, `-t`), unique for this run.
     let tabID: Int
@@ -150,9 +150,48 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate {
         terminalView.renderer.palette = newConfig.palette
         window?.backgroundColor = newConfig.palette.background.nsColor
         terminalView.optionAsMeta = newConfig.optionAsMeta
-        terminalView.setFont(newConfig.makeFont().0)
-        terminalView.padding = newConfig.windowPaddingPoints.map { CGFloat($0) }
+        applyFontSize()
         terminalView.keyBindings = newConfig.keyBindings
+    }
+
+    // MARK: - Font size (View > Bigger / Smaller / Actual Size)
+
+    /// Points added to the profile's `font-size` in this tab (0 = Actual Size). Kept when
+    /// the config reloads, so editing the config doesn't undo a zoom.
+    private var fontSizeAdjustment: Double = 0
+    private static let fontSizeRange = 4.0...200.0
+
+    /// The profile's font size plus this tab's adjustment.
+    private var fontSize: Double {
+        min(max(config.fontSize + fontSizeAdjustment, Self.fontSizeRange.lowerBound), Self.fontSizeRange.upperBound)
+    }
+
+    /// Font and padding (`'1em'` follows the font size) at the adjusted size. The window
+    /// keeps its size; the grid gets more or fewer cells and the text re-wraps.
+    private func applyFontSize() {
+        var adjusted = config
+        adjusted.fontSize = fontSize
+        terminalView.setFont(adjusted.makeFont().0)
+        terminalView.padding = adjusted.windowPaddingPoints.map { CGFloat($0) }
+    }
+
+    private func changeFontSize(to size: Double) {
+        let clamped = min(max(size, Self.fontSizeRange.lowerBound), Self.fontSizeRange.upperBound)
+        fontSizeAdjustment = clamped - config.fontSize
+        applyFontSize()
+    }
+
+    @objc func increaseFontSize(_ sender: Any?) { changeFontSize(to: fontSize.rounded(.down) + 1) }
+    @objc func decreaseFontSize(_ sender: Any?) { changeFontSize(to: fontSize.rounded(.up) - 1) }
+    @objc func resetFontSize(_ sender: Any?) { changeFontSize(to: config.fontSize) }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(increaseFontSize(_:)): fontSize < Self.fontSizeRange.upperBound
+        case #selector(decreaseFontSize(_:)): fontSize > Self.fontSizeRange.lowerBound
+        case #selector(resetFontSize(_:)): fontSizeAdjustment != 0
+        default: true
+        }
     }
 
     private func gridDidResize(_ g: TerminalView.GridGeometry) {
