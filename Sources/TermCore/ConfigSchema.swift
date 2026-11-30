@@ -20,6 +20,19 @@ public enum ConfigSchema {
         public var example: TOMLValue
         /// Whole-app settings: top level only, not in `[[profiles]]`.
         public var appWide = false
+        /// Whether `lite` can set it on the command line (see `ConfigOverrides`).
+        public var override: Override = .none
+    }
+
+    /// How a setting can be overridden from the command line.
+    public enum Override: Sendable, Equatable {
+        /// Not at all (app-wide settings, `profile`, tables like `palette` and `keybind`).
+        case none
+        /// Per tab: `new-tab`, `new-window`, and `set-option` when `live` (an open tab can
+        /// change it; others only apply when a tab opens).
+        case tab(live: Bool)
+        /// Window size: `new-window` only (a tab takes its window's size).
+        case window
     }
 
     private static let color: [String: JSON] = [
@@ -28,52 +41,52 @@ public enum ConfigSchema {
 
     private static func colorSetting(_ key: String, _ what: String, default d: String) -> Setting {
         Setting(key: key, description: "\(what) (#rrggbb). Default: '\(d)'.",
-                schema: color.merging(["default": .string(d)]) { $1 }, example: .string(d))
+                schema: color.merging(["default": .string(d)]) { $1 }, example: .string(d), override: .tab(live: true))
     }
 
     public static let settings: [Setting] = [
         Setting(key: "profile", description: "The profile's name, shown in Shell > New Tab/Window with Profile. At the top level it names the default profile (\"Default\" otherwise); each [[profiles]] entry needs one.",
                 schema: ["type": "string", "minLength": 1], example: .string("Work")),
         Setting(key: "font-family", description: "Font family, e.g. 'Menlo'. Unset or '' = the system monospaced font (SF Mono).",
-                schema: ["type": "string"], example: .string("Menlo")),
+                schema: ["type": "string"], example: .string("Menlo"), override: .tab(live: true)),
         Setting(key: "font-size", description: "Font size in points (4–200). Default: 13.",
-                schema: ["type": "number", "minimum": 4, "maximum": 200, "default": 13], example: .integer(13)),
+                schema: ["type": "number", "minimum": 4, "maximum": 200, "default": 13], example: .integer(13), override: .tab(live: true)),
         colorSetting("background", "Background colour", default: "#000000"),
         colorSetting("foreground", "Text colour", default: "#d8d8dc"),
         colorSetting("cursor-color", "Cursor colour", default: "#e8e8ec"),
         colorSetting("cursor-text", "Colour of text under a block cursor", default: "#000000"),
         colorSetting("selection-background", "Selection background colour", default: "#3e4a63"),
         Setting(key: "selection-foreground", description: "Selected text colour (#rrggbb), or '' to keep each cell's own colour (the default).",
-                schema: ["type": "string", "pattern": "^(#?[0-9a-fA-F]{6})?$", "default": ""], example: .string("")),
+                schema: ["type": "string", "pattern": "^(#?[0-9a-fA-F]{6})?$", "default": ""], example: .string(""), override: .tab(live: true)),
         Setting(key: "palette", description: "The 16 ANSI colours: 0–7 normal, 8–15 bright. Set only the ones to change, e.g. { 1 = '#e0616b' }. In a profile, entries change one by one.",
                 schema: ["type": "object", "propertyNames": ["pattern": "^([0-9]|1[0-5])$"], "additionalProperties": .object(color)],
                 example: .table(["1": .string("#e0616b")])),
         Setting(key: "option-as-meta", description: "Option key as Meta (sends ESC+key, for shell/emacs shortcuts) instead of typing special characters: 'none' (default), 'left', 'right' or 'both'.",
                 schema: ["anyOf": [["enum": ["none", "left", "right", "both"]], ["type": "boolean"]], "default": "none"],
-                example: .string("right")),
+                example: .string("right"), override: .tab(live: true)),
         Setting(key: "scrollback-limit", description: "Lines of scrollback per tab (applies to new tabs). Default: 10000.",
-                schema: ["type": "integer", "minimum": 0, "default": 10000], example: .integer(10000)),
+                schema: ["type": "integer", "minimum": 0, "default": 10000], example: .integer(10000), override: .tab(live: false)),
         Setting(key: "cursor-style", description: "Default cursor shape: 'block' (default), 'bar' or 'underline'. Programs can still change it.",
-                schema: ["enum": ["block", "bar", "underline"], "default": "block"], example: .string("bar")),
+                schema: ["enum": ["block", "bar", "underline"], "default": "block"], example: .string("bar"), override: .tab(live: false)),
         Setting(key: "cursor-blink", description: "Blink the cursor by default. Programs can still change it. Default: false.",
-                schema: ["type": "boolean", "default": false], example: .boolean(true)),
+                schema: ["type": "boolean", "default": false], example: .boolean(true), override: .tab(live: false)),
         Setting(key: "window-padding", description: "Space around the text on all four sides: points (0–200, e.g. 12) or a multiple of font-size (e.g. '1em', which follows font-size). Unset = a narrow default.",
                 schema: ["anyOf": [["type": "number", "minimum": 0, "maximum": 200],
                                    ["type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?em$"]]],
-                example: .string("1em")),
+                example: .string("1em"), override: .tab(live: true)),
         Setting(key: "window-width", description: "Width of new windows in columns of text (10–1000). Unset = 800 points.",
-                schema: ["type": "integer", "minimum": 10, "maximum": 1000], example: .integer(100)),
+                schema: ["type": "integer", "minimum": 10, "maximum": 1000], example: .integer(100), override: .window),
         Setting(key: "window-height", description: "Height of new windows in rows of text (2–500). Unset = 500 points.",
-                schema: ["type": "integer", "minimum": 2, "maximum": 500], example: .integer(30)),
+                schema: ["type": "integer", "minimum": 2, "maximum": 500], example: .integer(30), override: .window),
         Setting(key: "window-maximize", description: "New windows fill the screen (like double-clicking the title bar, not full screen mode). Default: false.",
-                schema: ["type": "boolean", "default": false], example: .boolean(true)),
+                schema: ["type": "boolean", "default": false], example: .boolean(true), override: .window),
         Setting(key: "window-maximise", description: "Same as window-maximize.",
-                schema: ["type": "boolean"], example: .boolean(false)),
+                schema: ["type": "boolean"], example: .boolean(false), override: .window),
         Setting(key: "inherit-working-directory", description: "Start new tabs and windows in the focused tab's directory instead of your home directory. Default: false. In a profile, the new tab's profile decides.",
-                schema: ["type": "boolean", "default": false], example: .boolean(true)),
+                schema: ["type": "boolean", "default": false], example: .boolean(true), override: .tab(live: false)),
         Setting(key: "command", description: "Program to run in new tabs instead of your login shell: a full path then arguments, as a command line ('/opt/homebrew/bin/fish -l') or a list (['/opt/homebrew/bin/fish', '-l']). Run directly, not through a shell.",
                 schema: ["anyOf": [["type": "string"], ["type": "array", "items": ["type": "string"], "minItems": 1]]],
-                example: .array([.string("/bin/sh"), .string("-l")])),
+                example: .array([.string("/bin/sh"), .string("-l")]), override: .tab(live: false)),
         Setting(key: "keybind", description: "Key bindings: 'shortcut' = 'action'. Shortcuts are modifiers (cmd, ctrl, opt, shift) and a key, e.g. 'cmd+k'. Actions: 'key:ctrl+k' sends a key combination; 'text:…' sends text (\\e, \\xNN, \\n, \\r, \\t escapes). Bindings beat menu shortcuts. In a profile, entries add to or override the default's.",
                 schema: ["type": "object", "additionalProperties": ["type": "string", "pattern": "^(key|text):"]],
                 example: .table(["cmd+k": .string("key:ctrl+k")])),

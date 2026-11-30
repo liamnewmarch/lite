@@ -43,10 +43,13 @@ enum Skill {
     | I want to | Run |
     | --- | --- |
     | See the tabs | `lite list` (`--json` for pid, cwd, running program) |
-    | Open a window running a command | `id=$(lite new-window --command 'htop')` |
+    | Open a window running a command | `id=$(lite new-window --exec 'htop')` |
     | Open a shell in a window | `id=$(lite new-window --cwd "$PWD")` |
-    | Open a tab beside another | `lite new-tab -t "$id" --command 'tail -f log'` |
-    | Use one of the person's profiles | `lite new-window --profile Work` (`lite list` shows each tab's) |
+    | Open a tab beside another | `lite new-tab -t "$id" --exec 'tail -f log'` |
+    | Use one of the person's profiles | `lite new-window -p Work` (`lite list` shows each tab's) |
+    | Open with different settings | `lite new-window --font-size 18 --background '#101010'` |
+    | Change an open tab's settings | `lite set-option -t "$id" --font-size 18` |
+    | See a tab's settings | `lite get-option -t "$id" font-size background` |
     | Type text | `lite send-text -t "$id" 'echo hello'` then `lite send-keys -t "$id" enter` |
     | Press keys | `lite send-keys -t "$id" ctrl+c` (several: `up up enter`) |
     | Read the screen | `lite read-screen -t "$id"` (`--json`: cursor, title, modes) |
@@ -54,9 +57,11 @@ enum Skill {
     | See what it looks like | `lite screenshot -t "$id" /tmp/tab.png`, then view the PNG |
     | Close a tab | `lite close -t "$id"` |
 
-    `new-window` and `new-tab` print the new tab's id. `--command` runs through the
+    `new-window` and `new-tab` print the new tab's id. `--exec` (`-e`) runs through the
     person's login shell, so their PATH applies; the tab closes when the command exits
-    (end it with a shell, e.g. `--command 'make; exec bash'`, to keep it open).
+    (end it with a shell, e.g. `--exec 'make; exec bash'`, to keep it open). Settings
+    (`--font-size 15`, `-c` for `--command`) go on top of the profile; `lite help` lists
+    which each command takes. A bad setting or profile name is an error and opens nothing.
 
     Key names are the config's `keybind` names: modifiers `cmd`, `ctrl`, `opt`, `shift`
     and a key: a character, or `enter`, `tab`, `escape`, `backspace`, `delete`, `space`,

@@ -1,5 +1,6 @@
 import AppKit
 import TermCore
+import TOML
 import TermRender
 
 /// One window == one tab == one shell session.
@@ -18,10 +19,19 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
 
     let terminalView: TerminalView
     private(set) var session: TerminalSession?
-    private var config: Config
+    /// The tab's profile as configured (default profile + its `[[profiles]]` entry).
+    private var profileConfig: Config
+    /// Settings from the command line (`lite new-tab --font-size 15`, `set-option`), on top
+    /// of the profile. Kept across config reloads.
+    private(set) var overrides: [String: TOMLValue]
+    /// What the tab uses: `profileConfig` with `overrides` applied.
+    private(set) var config: Config
     private var closeConfirmed = false
 
-    init(config: Config, frame: NSRect? = nil, tabID: Int = 0) {
+    init(config profile: Config, overrides: [String: TOMLValue] = [:], frame: NSRect? = nil, tabID: Int = 0) {
+        self.profileConfig = profile
+        self.overrides = overrides
+        let config = ConfigOverrides.applied(overrides, to: profile)
         self.config = config
         self.tabID = tabID
         let context: RenderContext
@@ -145,13 +155,24 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
 
     /// Applies a (re)loaded config. Font, colours, padding, key bindings and Option-as-Meta update live;
     /// scrollback size and the default cursor apply to new tabs.
-    func apply(_ newConfig: Config) {
+    /// Applies the tab's (re)loaded profile, with its command-line overrides on top.
+    func apply(_ profile: Config) {
+        profileConfig = profile
+        let newConfig = ConfigOverrides.applied(overrides, to: profile)
         config = newConfig
         terminalView.renderer.palette = newConfig.palette
         window?.backgroundColor = newConfig.palette.background.nsColor
         terminalView.optionAsMeta = newConfig.optionAsMeta
         applyFontSize()
         terminalView.keyBindings = newConfig.keyBindings
+    }
+
+    /// `lite set-option`: adds/replaces command-line overrides and applies them now. An
+    /// explicit font size replaces any zoom.
+    func setOverrides(_ new: [String: TOMLValue]) {
+        overrides.merge(new) { $1 }
+        if new["font-size"] != nil { fontSizeAdjustment = 0 }
+        apply(profileConfig)
     }
 
     // MARK: - Font size (View > Bigger / Smaller / Actual Size)
@@ -250,9 +271,9 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
     /// Opens a tab next to this one running `command` (see `start`), or the default.
     @discardableResult
     func addTab(directory: String? = nil, command: String? = nil, title: String? = nil,
-                profile: String? = nil) -> TerminalWindowController? {
+                profile: String? = nil, overrides: [String: TOMLValue] = [:]) -> TerminalWindowController? {
         guard let window, let delegate = NSApp.delegate as? AppDelegate else { return nil }
-        let controller = delegate.makeController(frame: window.frame, profile: profile)
+        let controller = delegate.makeController(frame: window.frame, profile: profile, overrides: overrides)
         guard let newWindow = controller.window else { return nil }
         window.addTabbedWindow(newWindow, ordered: .above)
         newWindow.makeKeyAndOrderFront(nil)

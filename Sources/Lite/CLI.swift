@@ -15,6 +15,7 @@ enum CLI {
     static let commands: Set<String> = [
         "help", "--help", "-h", "--version", "version", "--skill", "install-skill", "config-schema",
         "list", "new-tab", "new-window", "send-text", "send-keys", "read-screen", "wait-for", "screenshot", "close",
+        "set-option", "get-option",
     ]
 
     static func runIfRequested() {
@@ -36,7 +37,9 @@ enum CLI {
     // MARK: - Commands
 
     private static func run(_ command: String, _ rest: [String]) {
-        let opts = Options(rest)
+        // Commands that take settings as `--key value` (`--font-size 15`, `-c` = `--command`).
+        let takesSettings = ["new-tab", "new-window", "set-option"].contains(command)
+        let opts = Options(rest, settings: takesSettings)
         switch command {
         case "help", "--help", "-h":
             print(help)
@@ -61,10 +64,26 @@ enum CLI {
             }
 
         case "new-tab", "new-window":
-            let reply = send(.init(command: command, tab: opts.tab, run: opts.value("--command"),
-                                   cwd: opts.value("--cwd").map(absolute), profile: opts.value("--profile")))
+            let reply = send(.init(command: command, tab: opts.tab, run: opts.value("--exec"),
+                                   cwd: opts.value("--cwd").map(absolute), profile: opts.value("--profile"),
+                                   options: opts.settings))
             if opts.json { printJSON(reply.tab); return }
             if let id = reply.tab?.id { print(id) }
+
+        case "set-option":
+            guard !opts.settings.isEmpty else { fail("set-option needs settings, e.g. --font-size 18 (see `lite help`)") }
+            let reply = send(.init(command: command, tab: opts.requireTab(command), options: opts.settings))
+            if opts.json { printJSON(reply.tab) }
+
+        case "get-option":
+            let reply = send(.init(command: command, tab: opts.tab, keys: opts.positional))
+            let options = reply.options ?? []
+            if opts.json { printJSON(options); return }
+            let width = options.map(\.key.count).max() ?? 0
+            for o in options {
+                let line = "\(o.key.padding(toLength: width, withPad: " ", startingAt: 0)) = \(o.value ?? "(unset)")"
+                print(o.source == "command line" ? line + "   # command line" : line)
+            }
 
         case "send-text":
             let text = opts.positional.joined(separator: " ")
@@ -124,10 +143,23 @@ enum CLI {
     private struct Options {
         var positional: [String] = []
         var named: [String: String] = [:]
+        /// Settings as typed (`--font-size 15` → "font-size": "15"), for commands that take them.
+        var settings: [String: String] = [:]
         var json = false
 
-        init(_ args: [String]) {
+        /// Lite's own flags; with `settings`, any other `--key value` / `--key=value` is a setting.
+        private static let flags: [String: String] = [
+            "-t": "-t", "--tab": "-t", "-p": "--profile", "--profile": "--profile",
+            "-e": "--exec", "--exec": "--exec", "--cwd": "--cwd", "--timeout": "--timeout",
+        ]
+
+        init(_ args: [String], settings takesSettings: Bool = false) {
             var i = 0
+            func next(_ a: String) -> String {
+                guard i + 1 < args.count else { CLI.fail("\(a) needs a value") }
+                i += 1
+                return args[i]
+            }
             while i < args.count {
                 let a = args[i]
                 if a == "--json" {
@@ -135,10 +167,17 @@ enum CLI {
                 } else if a == "--" {
                     positional += args[(i + 1)...]
                     break
-                } else if ["-t", "--tab", "--command", "--cwd", "--timeout", "--profile"].contains(a) {
-                    guard i + 1 < args.count else { CLI.fail("\(a) needs a value") }
-                    named[a == "--tab" ? "-t" : a] = args[i + 1]
-                    i += 1
+                } else if let name = Self.flags[a] {
+                    named[name] = next(a)
+                } else if takesSettings, a == "-c" {
+                    settings["command"] = next(a)
+                } else if takesSettings, a.hasPrefix("--"), a.count > 2 {
+                    let body = a.dropFirst(2)
+                    if let eq = body.firstIndex(of: "=") {
+                        settings[String(body[..<eq])] = String(body[body.index(after: eq)...])
+                    } else {
+                        settings[String(body)] = next(a)
+                    }
                 } else {
                     positional.append(a)
                 }
@@ -189,7 +228,9 @@ enum CLI {
     }
 
     static func fail(_ message: String) -> Never {
-        FileHandle.standardError.write(Data("lite: \(message)\n".utf8))
+        // One "lite:" per line, so each of several problems reads on its own.
+        let lines = message.split(separator: "\n", omittingEmptySubsequences: false).map { "lite: \($0)\n" }
+        FileHandle.standardError.write(Data(lines.joined().utf8))
         exit(1)
     }
 
@@ -232,33 +273,64 @@ enum CLI {
         }
     }
 
-    static let help = """
-    lite — Lite terminal from the command line
+    static var help: String {
+        let tab = ConfigOverrides.keys(for: .newTab)
+        let window = ConfigOverrides.keys(for: .newWindow).filter { !tab.contains($0) && $0 != "window-maximise" }
+        let live = ConfigOverrides.keys(for: .setOption)
+        func wrap(_ keys: [String]) -> String {
+            var lines: [String] = [], line = "   "
+            for k in keys.map({ "--\($0)" }) {
+                if line.count + k.count + 1 > 92 { lines.append(line); line = "   " }
+                line += " " + k
+            }
+            return (lines + [line]).joined(separator: "\n")
+        }
+        return """
+        lite — Lite terminal from the command line
 
-    Usage:
-      lite                         open Lite
-      lite help | --help | -h      this help
-      lite --version
-      lite --skill                 instructions for AI agents driving Lite
-      lite install-skill           add a Claude Code skill (~/.claude/skills/lite) pointing at --skill
-      lite config-schema           print the config's JSON Schema (also in Lite.app/Contents/Resources)
+        Usage:
+          lite                         open Lite
+          lite help | --help | -h      this help
+          lite --version
+          lite --skill                 instructions for AI agents driving Lite
+          lite install-skill           add a Claude Code skill (~/.claude/skills/lite) pointing at --skill
+          lite config-schema           print the config's JSON Schema (also in Lite.app/Contents/Resources)
 
-    Controlling the running app (needs `control-socket = true` in the config):
-      lite list [--json]                           tabs: id, window, size, title
-      lite new-window [--profile NAME] [--command CMD] [--cwd DIR]
-                                                   open a window; prints the new tab's id
-      lite new-tab [-t ID] [--profile NAME] [--command CMD] [--cwd DIR]
-                                                   open a tab next to tab ID (default: the focused one)
-      lite send-text -t ID TEXT                    type text (no Enter: use send-keys enter)
-      lite send-keys -t ID KEY...                  press keys, e.g. enter ctrl+c shift+tab cmd+k up f5
-      lite read-screen [-t ID] [--json]            print the visible screen (--json: cursor, modes, title)
-      lite wait-for -t ID PATTERN [--timeout MS]   wait until a line matches a regex (default 10000 ms);
-                                                   prints it; exits 2 on timeout
-      lite screenshot [-t ID] FILE.png             render the tab as the app draws it
-      lite close -t ID                             close a tab, without asking
+        Controlling the running app (needs `control-socket = true` in the config):
+          lite list [--json]                           tabs: id, window, size, profile, title
+          lite new-window [OPTIONS] [SETTINGS]         open a window; prints the new tab's id
+          lite new-tab [-t ID] [OPTIONS] [SETTINGS]    open a tab next to tab ID (default: the focused one)
+          lite set-option -t ID SETTINGS               change settings of an open tab, now
+          lite get-option [-t ID] [SETTING...] [--json]
+                                                       show a tab's settings (all, or the ones named)
+          lite send-text -t ID TEXT                    type text (no Enter: use send-keys enter)
+          lite send-keys -t ID KEY...                  press keys, e.g. enter ctrl+c shift+tab cmd+k up f5
+          lite read-screen [-t ID] [--json]            print the visible screen (--json: cursor, modes, title)
+          lite wait-for -t ID PATTERN [--timeout MS]   wait until a line matches a regex (default 10000 ms);
+                                                       prints it; exits 2 on timeout
+          lite screenshot [-t ID] FILE.png             render the tab as the app draws it
+          lite close -t ID                             close a tab, without asking
 
-    --command runs through your login shell, so PATH and your profile apply. Keys use the
-    same names as `keybind` in the config. Errors go to stderr with exit status 1.
-    LITE_CONTROL_SOCKET=PATH uses a different socket (and turns it on in an app started with it).
-    """
+        OPTIONS for new-window and new-tab:
+          -p, --profile NAME     use this profile (error if there's none by that name)
+          -e, --exec CMD         run CMD through your login shell (so PATH and your profile apply);
+                                 the tab closes when it exits
+          --cwd DIR              start in DIR
+
+        SETTINGS are config settings as --name value (or --name=value), on top of the profile and
+        kept by the tab when the config reloads. Values are read as TOML (15, true, 'text'); anything
+        else is text, so --background '#101010' and --font-family 'Fira Code' just work.
+          new-tab, new-window:
+        \(wrap(tab))
+          new-window only:
+        \(wrap(window))
+          set-option (an open tab can change these):
+        \(wrap(live))
+          -c is short for --command: a program to run instead of your shell, as a full path then
+          arguments, run directly (unlike --exec).
+
+        Keys use the same names as [keybind] in the config. Errors go to stderr with exit status 1.
+        LITE_CONTROL_SOCKET=PATH uses a different socket (and turns it on in an app started with it).
+        """
+    }
 }

@@ -63,7 +63,7 @@ let package = Package(
         .executableTarget(
             name: "Lite",
             // SwiftTerm here only for its keyboard router (TerminalView+Keyboard.swift).
-            dependencies: ["TermCore", "TermRender", "SwiftTerm"],
+            dependencies: ["TermCore", "TermRender", "SwiftTerm", .product(name: "TOML", package: "swift-toml")],
             path: "Sources/Lite",
             linkerSettings: [.linkedFramework("AppKit")]
         ),

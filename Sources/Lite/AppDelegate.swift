@@ -1,5 +1,6 @@
 import AppKit
 import TermCore
+import TOML
 import UniformTypeIdentifiers
 
 @MainActor
@@ -61,9 +62,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Windows
 
     /// A window/tab controller for `profile` (a `[[profiles]]` name; nil = default).
-    func makeController(frame: NSRect? = nil, profile: String? = nil) -> TerminalWindowController {
+    func makeController(frame: NSRect? = nil, profile: String? = nil,
+                        overrides: [String: TOMLValue] = [:]) -> TerminalWindowController {
         let settings = configFile.profile(named: profile)
-        let controller = TerminalWindowController(config: settings, frame: frame, tabID: nextTabID)
+        let controller = TerminalWindowController(config: settings, overrides: overrides, frame: frame, tabID: nextTabID)
         controller.profileName = profile == nil || settings.profileName != profile ? nil : profile
         nextTabID += 1
         controller.onClose = { [weak self, weak controller] in
@@ -83,10 +85,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @discardableResult
     func newWindow(command: String?, title: String? = nil, directory: String? = nil,
-                   profile: String? = nil) -> TerminalWindowController {
-        let directory = directory ?? inheritedDirectory(profile: profile)
-        let controller = makeController(profile: profile)
-        if configFile.profile(named: profile).windowMaximize, let window = controller.window,
+                   profile: String? = nil, overrides: [String: TOMLValue] = [:]) -> TerminalWindowController {
+        let settings = ConfigOverrides.applied(overrides, to: configFile.profile(named: profile))
+        let directory = directory ?? inheritedDirectory(for: settings)
+        let controller = makeController(profile: profile, overrides: overrides)
+        if settings.windowMaximize, let window = controller.window,
            let screen = NSApp.keyWindow?.screen ?? NSScreen.main {
             // Like zooming (double-clicking the title bar): fill the screen, minus the
             // menu bar and Dock. Not full screen mode.
@@ -99,10 +102,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return controller
     }
 
-    /// Where a new tab/window for `profile` starts: the focused tab's directory if that
-    /// profile has `inherit-working-directory`, else nil (home).
-    func inheritedDirectory(profile: String?) -> String? {
-        configFile.profile(named: profile).inheritWorkingDirectory ? keyController?.currentDirectory : nil
+    /// Where a new tab/window with these settings starts: the focused tab's directory with
+    /// `inherit-working-directory`, else nil (home).
+    func inheritedDirectory(for settings: Config) -> String? {
+        settings.inheritWorkingDirectory ? keyController?.currentDirectory : nil
     }
 
     /// Shell > New Window with Profile > (name in `representedObject`).
@@ -114,7 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func newTabWithProfile(_ sender: NSMenuItem) {
         let profile = sender.representedObject as? String
         if let key = keyController {
-            key.addTab(directory: inheritedDirectory(profile: profile), profile: profile)
+            key.addTab(directory: inheritedDirectory(for: configFile.profile(named: profile)), profile: profile)
         } else {
             newWindow(command: nil, profile: profile)
         }

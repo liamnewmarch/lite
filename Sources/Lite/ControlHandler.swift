@@ -1,6 +1,7 @@
 import AppKit
 import ImageIO
 import TermCore
+import TOML
 
 /// Carries out control-interface requests (see `Control` and `lite help`) in the app.
 @MainActor
@@ -37,16 +38,48 @@ enum ControlHandler {
                 }
                 if name == app.configFile.defaultProfile.profileName { profile = nil }
             }
-            guard request.command == "new-tab", let anchor = target() else {
-                return Control.Response(tab: info(app.newWindow(command: request.run, directory: request.cwd, profile: profile)))
+            // Command-line settings: checked before anything opens.
+            let use: ConfigOverrides.Use = request.command == "new-tab" ? .newTab : .newWindow
+            let overrides: [String: TOMLValue]
+            switch ConfigOverrides.parse(request.options ?? [:], for: use) {
+            case .success(let o): overrides = o
+            case .failure(let e): return .failure(e.description)
             }
-            let inherit = app.configFile.profile(named: profile).inheritWorkingDirectory
-            guard let controller = anchor.addTab(directory: request.cwd ?? (inherit ? anchor.currentDirectory : nil),
+            guard request.command == "new-tab", let anchor = target() else {
+                return Control.Response(tab: info(app.newWindow(command: request.run, directory: request.cwd,
+                                                                profile: profile, overrides: overrides)))
+            }
+            let settings = ConfigOverrides.applied(overrides, to: app.configFile.profile(named: profile))
+            guard let controller = anchor.addTab(directory: request.cwd ?? (settings.inheritWorkingDirectory ? anchor.currentDirectory : nil),
                                                  command: request.run,
-                                                 profile: profile) else {
+                                                 profile: profile, overrides: overrides) else {
                 return .failure("couldn't open a tab")
             }
             return Control.Response(tab: info(controller))
+
+        case "set-option":
+            guard let id = request.tab, let tab = tabs.first(where: { $0.tabID == id }) else {
+                return .failure(request.tab == nil ? "set-option needs -t ID (it never guesses)" : "no tab \(request.tab!)")
+            }
+            guard let raw = request.options, !raw.isEmpty else { return .failure("set-option needs settings, e.g. --font-size 18") }
+            switch ConfigOverrides.parse(raw, for: .setOption) {
+            case .success(let o): tab.setOverrides(o)
+            case .failure(let e): return .failure(e.description)
+            }
+            return Control.Response(tab: info(tab))
+
+        case "get-option":
+            guard let tab = target() else { return noTab() }
+            let keys = request.keys?.isEmpty == false ? request.keys! : ConfigOverrides.allKeys
+            var options: [Control.Option] = []
+            for key in keys {
+                guard ConfigOverrides.allKeys.contains(key) else {
+                    return .failure("\(key): not a setting the command line can read (see `lite help`)")
+                }
+                options.append(Control.Option(key: key, value: tab.config.settingValue(key).map(ConfigOverrides.render),
+                                              source: tab.overrides[key] != nil ? "command line" : "config"))
+            }
+            return Control.Response(options: options)
 
         case "send-text":
             guard let tab = target() else { return noTab() }
@@ -141,7 +174,8 @@ enum ControlHandler {
                                cols: engine?.cols ?? 0, rows: engine?.rows ?? 0, pid: c.session?.pid,
                                cwd: c.currentDirectory, program: c.runningProgram,
                                focused: c.window?.isKeyWindow ?? false,
-                               profile: c.profileName ?? (NSApp.delegate as? AppDelegate)?.config.profileName)
+                               profile: c.profileName ?? (NSApp.delegate as? AppDelegate)?.config.profileName,
+                               options: c.overrides.isEmpty ? nil : c.overrides.mapValues(ConfigOverrides.render))
     }
 
     private static func screen(_ c: TerminalWindowController) -> Control.Screen {

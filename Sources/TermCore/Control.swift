@@ -39,10 +39,15 @@ public enum Control {
         public var path: String?
         /// `new-tab`/`new-window`: a `[[profiles]]` name (nil = the default profile).
         public var profile: String?
+        /// Settings from the command line (`--font-size 15`), as typed: `new-tab`,
+        /// `new-window`, `set-option`. `get-option` uses `keys` for the names to read.
+        public var options: [String: String]?
 
         public init(command: String, tab: Int? = nil, text: String? = nil, keys: [String]? = nil,
-                    run: String? = nil, cwd: String? = nil, path: String? = nil, profile: String? = nil) {
+                    run: String? = nil, cwd: String? = nil, path: String? = nil, profile: String? = nil,
+                    options: [String: String]? = nil) {
             self.profile = profile
+            self.options = options
             self.command = command
             self.tab = tab
             self.text = text
@@ -59,9 +64,12 @@ public enum Control {
         public var tabs: [TabInfo]?
         public var tab: TabInfo?
         public var screen: Screen?
+        /// `get-option`: each setting's value, written as TOML.
+        public var options: [Option]?
 
         public init(ok: Bool = true, error: String? = nil, tabs: [TabInfo]? = nil, tab: TabInfo? = nil,
-                    screen: Screen? = nil) {
+                    screen: Screen? = nil, options: [Option]? = nil) {
+            self.options = options
             self.ok = ok
             self.error = error
             self.tabs = tabs
@@ -70,6 +78,19 @@ public enum Control {
         }
 
         public static func failure(_ message: String) -> Response { Response(ok: false, error: message) }
+    }
+
+    public struct Option: Codable, Sendable, Equatable {
+        public var key: String
+        /// As TOML (`15`, `'#101010'`, `true`); nil when unset (the default applies).
+        public var value: String?
+        /// "command line" for a tab's own override, else "config".
+        public var source: String
+        public init(key: String, value: String?, source: String) {
+            self.key = key
+            self.value = value
+            self.source = source
+        }
     }
 
     public struct TabInfo: Codable, Sendable, Equatable {
@@ -86,10 +107,13 @@ public enum Control {
         public var focused: Bool
         /// The tab's profile name.
         public var profile: String?
+        /// Its command-line settings (`--font-size 15`), written as TOML.
+        public var options: [String: String]?
 
         public init(id: Int, window: Int, title: String, cols: Int, rows: Int, pid: Int32?, cwd: String?,
-                    program: String?, focused: Bool, profile: String? = nil) {
+                    program: String?, focused: Bool, profile: String? = nil, options: [String: String]? = nil) {
             self.profile = profile
+            self.options = options
             self.id = id
             self.window = window
             self.title = title
