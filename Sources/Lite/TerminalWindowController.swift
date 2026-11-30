@@ -194,9 +194,42 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
         }
     }
 
+    // MARK: - Resizing
+
+    /// The screen resizes at once, but the program hears about it (SIGWINCH) at most every
+    /// `programResizeInterval`, ending with the final size. Bursts of resizes (zooming with a
+    /// held key, dragging the window edge) otherwise make bash's readline reprint a
+    /// multi-line prompt: a SIGWINCH that lands while it's redrawing for the previous one
+    /// makes it redraw the whole prompt below the old one.
+    private static let programResizeInterval: Duration = .milliseconds(100)
+    private var pendingProgramSize: PTYProcess.Size?
+    private var lastProgramResize: ContinuousClock.Instant?
+    private var programResizeScheduled = false
+
     private func gridDidResize(_ g: TerminalView.GridGeometry) {
         guard let session else { return } // not started yet: start() uses the latest size
-        session.resize(Self.ptySize(g))
+        let size = Self.ptySize(g)
+        session.resizeScreen(size)
+        pendingProgramSize = size
+        guard !programResizeScheduled else { return } // the scheduled one sends the latest size
+        let earliest = (lastProgramResize ?? .now - Self.programResizeInterval) + Self.programResizeInterval
+        if earliest <= .now {
+            flushProgramResize()
+        } else {
+            programResizeScheduled = true
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(until: earliest, clock: .continuous)
+                self?.programResizeScheduled = false
+                self?.flushProgramResize()
+            }
+        }
+    }
+
+    private func flushProgramResize() {
+        guard let session, let size = pendingProgramSize else { return }
+        pendingProgramSize = nil
+        lastProgramResize = .now
+        session.resizeProgram(size)
     }
 
     private static func ptySize(_ g: TerminalView.GridGeometry) -> PTYProcess.Size {

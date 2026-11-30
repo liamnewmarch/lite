@@ -84,7 +84,17 @@ public final class TerminalSession: @unchecked Sendable {
     /// Resizes the engine first, then the PTY, so output produced for the new
     /// size is parsed at the new size.
     public func resize(_ size: PTYProcess.Size) {
+        resizeScreen(size)
+        resizeProgram(size)
+    }
+
+    /// Resizes (and re-wraps) the screen only; tell the program with `resizeProgram`.
+    public func resizeScreen(_ size: PTYProcess.Size) {
         engine.resize(cols: Int(size.cols), rows: Int(size.rows))
+    }
+
+    /// Tells the program its new size (TIOCSWINSZ, so it gets SIGWINCH).
+    public func resizeProgram(_ size: PTYProcess.Size) {
         pty.resize(size)
     }
 
