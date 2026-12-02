@@ -214,6 +214,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// inherit `$EDITOR` from shell profiles, but a login shell reads them. `$EDITOR`
     /// is left unquoted so values with arguments (`code --wait`) work; vi if unset.
     /// Saving reloads the config as usual; quitting the editor closes the tab.
+    /// Lite › About Lite: the standard panel (name, icon, version from Info.plist) with a
+    /// link to the project in the credits area.
+    @objc func showAbout(_ sender: Any?) {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        let credits = NSAttributedString(string: LiteInfo.homepage, attributes: [
+            .link: URL(string: LiteInfo.homepage)!,
+            .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+            .paragraphStyle: paragraph,
+        ])
+        // `.version` is the build number, shown in brackets after the version; it's the same
+        // string here, so leave it empty to show just "Version 2026.12.2".
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits, .version: ""])
+        NSApp.activate()
+    }
+
     @objc func openSettings(_ sender: Any?) {
         guard let url = ensureConfigFile() else { NSSound.beep(); return }
         let command = "exec ${EDITOR:-vi} \(shellQuoted(url.path))"

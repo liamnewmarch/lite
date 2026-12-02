@@ -175,9 +175,9 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
         apply(profileConfig)
     }
 
-    // MARK: - Font size (View > Bigger / Smaller / Actual Size)
+    // MARK: - Font size (View > Increase Size / Decrease Size / Reset Size)
 
-    /// Points added to the profile's `font-size` in this tab (0 = Actual Size). Kept when
+    /// Points added to the profile's `font-size` in this tab (0 = Reset Size). Kept when
     /// the config reloads, so editing the config doesn't undo a zoom.
     private var fontSizeAdjustment: Double = 0
     private static let fontSizeRange = 4.0...200.0

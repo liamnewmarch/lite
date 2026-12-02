@@ -32,7 +32,7 @@ enum MainMenu {
 
     private static func appMenu() -> NSMenu {
         let menu = NSMenu(title: "Lite")
-        menu.addItem(item("About Lite", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
+        menu.addItem(item("About Lite", #selector(AppDelegate.showAbout(_:))))
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(AppDelegate.openSettings(_:)), ","))
         // Shown in place of Settings… while Option is held.
@@ -92,15 +92,15 @@ enum MainMenu {
 
     private static func viewMenu() -> NSMenu {
         let menu = NSMenu(title: "View")
-        // Font size, per tab. Cmd-= is the usual Bigger key (the + key unshifted); a hidden
+        // Font size, per tab. Cmd-= is the usual Increase Size key (the + key unshifted); a hidden
         // alternate also takes Cmd-+ (Cmd-Shift-=).
-        menu.addItem(item("Bigger", #selector(TerminalWindowController.increaseFontSize(_:)), "="))
-        let plus = item("Bigger", #selector(TerminalWindowController.increaseFontSize(_:)), "+")
+        menu.addItem(item("Increase Size", #selector(TerminalWindowController.increaseFontSize(_:)), "="))
+        let plus = item("Increase Size", #selector(TerminalWindowController.increaseFontSize(_:)), "+")
         plus.isHidden = true
         plus.allowsKeyEquivalentWhenHidden = true
         menu.addItem(plus)
-        menu.addItem(item("Smaller", #selector(TerminalWindowController.decreaseFontSize(_:)), "-"))
-        menu.addItem(item("Actual Size", #selector(TerminalWindowController.resetFontSize(_:)), "0"))
+        menu.addItem(item("Decrease Size", #selector(TerminalWindowController.decreaseFontSize(_:)), "-"))
+        menu.addItem(item("Reset Size", #selector(TerminalWindowController.resetFontSize(_:)), "0"))
         menu.addItem(.separator())
         menu.addItem(item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]))
         menu.addItem(.separator())

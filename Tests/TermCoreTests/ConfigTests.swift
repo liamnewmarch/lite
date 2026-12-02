@@ -269,6 +269,16 @@ private func messages(_ d: [Config.Diagnostic]) -> [String] { d.map(\.message) }
         #expect(config.contains("[[profiles]]") && config.contains("[keybind]"))
     }
 
+    /// The app's version (Info.plist, shown in About) and `TERM_PROGRAM_VERSION` match.
+    @Test func versionMatchesInfoPlist() throws {
+        let plist = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/Info.plist")
+        let info = try #require(NSDictionary(contentsOf: plist))
+        #expect(info["CFBundleShortVersionString"] as? String == LiteInfo.version)
+        #expect(info["CFBundleVersion"] as? String == LiteInfo.version)
+    }
+
     @Test func schemaIsValidJSONAndAsksForTOML11() throws {
         let doc = try #require(try JSONSerialization.jsonObject(with: ConfigSchema.json) as? [String: Any])
         #expect(doc["x-tombi-toml-version"] as? String == "v1.1.0")
