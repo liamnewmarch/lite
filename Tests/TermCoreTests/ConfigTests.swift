@@ -248,7 +248,7 @@ private func messages(_ d: [Config.Diagnostic]) -> [String] { d.map(\.message) }
     @Test func templateIsTheSchemaAndDocsLink() {
         #expect(Config.template() == """
         #:schema /Applications/Lite.app/Contents/Resources/config.schema.json
-        #:documentation https://github.com/liamnewmarch/lite#config
+        # Config reference https://github.com/liamnewmarch/lite#config
 
 
         """)

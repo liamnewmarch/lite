@@ -1,16 +1,10 @@
-# Lite
+# Lite, aka Liam’s terminal emulator
 
-Liam’s terminal emulator
-
-A small, fast, native macOS terminal: AppKit windows and tabs, Metal rendering, and
-[SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) for the terminal emulation.
-It’s very much a work in progress, built mainly for my own use, so expect rough edges
-and things to change.
+A small, fast, native macOS terminal with AppKit windows and tabs, Metal rendering, and [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) for the terminal emulation. It’s very much a work in progress, built mainly for my own use, so expect rough edges and things to change.
 
 ## Build
 
-You need macOS 27 or later on Apple Silicon, and the Xcode Command Line Tools
-(`xcode-select --install`). Xcode itself isn’t needed.
+You need macOS 27 or later on Apple Silicon, and the Xcode Command Line Tools (`xcode-select --install`). Xcode itself isn’t needed.
 
 ```sh
 git clone --recurse-submodules https://github.com/liamnewmarch/lite.git
@@ -20,24 +14,20 @@ make run        # builds and runs it
 make install    # installs to /Applications
 ```
 
-`make install` also links the `lite` command into `~/.local/bin`: `lite` opens the app, and
-`lite help` lists commands for scripting it (opening tabs, typing, reading the screen), which
-needs `control-socket = true` in the config.
+`make install` also links the `lite` command into `~/.local/bin`: `lite` opens the app, and `lite help` lists commands for scripting it (opening tabs, typing, reading the screen), which needs `control-socket = true` in the config.
 
 ## Config
 
-Settings live in `~/.config/lite/config.toml` ([TOML 1.1](https://toml.io/en/v1.1.0)). Open it with
-Lite › Settings… (⌘,), which creates it if needed. Changes apply as soon as you save.
+Settings live in `~/.config/lite/config.toml`, which uses [TOML 1.1](https://toml.io/en/v1.1.0). Open it with Lite › Settings… (<kbd>⌘</kbd> <kbd>,</kbd>), which creates it if needed. Changes apply as soon as you save.
 
 A new config starts with two lines:
 
 ```toml
 #:schema /Applications/Lite.app/Contents/Resources/config.schema.json
-#:documentation https://github.com/liamnewmarch/lite#config
+# Config reference https://github.com/liamnewmarch/lite#config
 ```
 
-The schema ships inside Lite.app, so editors with a TOML language server (such as
-[tombi](https://tombi-toml.github.io/tombi/)) can complete, describe and check every setting.
+The schema ships inside Lite.app, so editors with a TOML language server (such as [tombi](https://tombi-toml.github.io/tombi/)) can complete, describe and check every setting.
 
 ### Settings
 
@@ -68,8 +58,7 @@ The schema ships inside Lite.app, so editors with a TOML language server (such a
 
 ### Key bindings
 
-Bindings go in a `[keybind]` table, after the top-level settings (everything below a `[table]` header
-belongs to it). Each maps a shortcut to an action, and takes priority over menu shortcuts.
+Bindings go in a `[keybind]` table, after the top-level settings (everything below a `[table]` header belongs to it). Each maps a shortcut to an action, and takes priority over menu shortcuts.
 
 ```toml
 [keybind]
@@ -77,23 +66,24 @@ belongs to it). Each maps a shortcut to an action, and takes priority over menu 
 'shift+enter' = 'text:\e\r'  # send text, with \e, \xNN, \n, \r and \t escapes
 ```
 
-Shortcuts are modifiers (`cmd`, `ctrl`, `opt`, `shift`) and a key: a character, or `up`, `down`,
-`left`, `right`, `home`, `end`, `pageup`, `pagedown`, `enter`, `tab`, `escape`, `backspace`,
-`delete`, `space`, `plus`, `equal` or `f1`–`f12`.
+Shortcuts are modifiers (`cmd`, `ctrl`, `opt`, `shift`) and a key: a character, or `up`, `down`, `left`, `right`, `home`, `end`, `pageup`, `pagedown`, `enter`, `tab`, `escape`, `backspace`, `delete`, `space`, `plus`, `equal` or `f1`–`f12`.
 
 ### Profiles
 
-The top-level settings are the default profile. Each `[[profiles]]` table adds another, which starts
-from the default and changes only what it sets (`palette` and `keybind` change entry by entry). Open
-them from Shell › New Tab with Profile or New Window with Profile, or with
-`lite new-tab --profile Work`.
+The top-level settings are the default profile. Each `[[profiles]]` table adds another, which starts from the default and changes only what it sets (`palette` and `keybind` change entry by entry). Open them from Shell › New Tab with Profile or New Window with Profile, or with `lite new-tab --profile Work`.
 
 ```toml
-profile = 'Personal'           # names the default profile
+profile = 'Personal'  # names the default profile
 
 [[profiles]]
-profile = 'Work'
-background = '#0b1020'
-palette = { 4 = '#4f8cff' }
-command = '/opt/homebrew/bin/fish -l'
+profile = 'Work'  # creates a ‘Work’ profile
+background = '#c0ffee'
+foreground = '#000000'
+command = '/opt/homebrew/bin/tmux new -A'
+
+[[profiles]]
+profile = 'SSH remote'  # creates an ‘SSH remote’ profile
+background = '#bada55'
+foreground = '#000000'
+command = '/usr/bin/ssh user@remote'
 ```
