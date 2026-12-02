@@ -64,6 +64,7 @@ final class TerminalView: NSView {
     var markedText = ""                    // IME composition in progress (e.g. pinyin, dead key)
     var selection: TextSelection?
     var mouseButtonReported: Int?          // button currently reported to the program
+    var titleBarMouseDown: NSPoint?        // where a press in the title bar strip was (window coords)
     var scrollAccumulator: CGFloat = 0     // fractional rows from trackpad deltas
     var autoscrollTimer: Timer?
 

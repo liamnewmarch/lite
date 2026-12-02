@@ -34,7 +34,9 @@ extension TerminalView: NSMenuItemValidation {
             // The view extends under the transparent title bar, and AppKit doesn't move a
             // window by a click on an opaque view, so title bar clicks arrived here and
             // started a selection. Handle them like a title bar instead.
-            if event.clickCount == 2 { titleBarDoubleClick(window) } else { window.performDrag(with: event) }
+            // The drag starts once the mouse has moved a few points: starting it on a click
+            // that doesn't move (or barely does) logs "Window move completed without beginning".
+            if event.clickCount == 2 { titleBarDoubleClick(window) } else { titleBarMouseDown = event.locationInWindow }
             return
         }
         window?.makeFirstResponder(self)
@@ -81,6 +83,13 @@ extension TerminalView: NSMenuItemValidation {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if let start = titleBarMouseDown {
+            if hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) >= 3 {
+                titleBarMouseDown = nil
+                window?.performDrag(with: event)
+            }
+            return
+        }
         if let button = mouseButtonReported {
             report(.drag, button: button, event: event)
             return
@@ -98,6 +107,7 @@ extension TerminalView: NSMenuItemValidation {
     }
 
     override func mouseUp(with event: NSEvent) {
+        titleBarMouseDown = nil
         stopAutoscroll()
         if let button = mouseButtonReported {
             mouseButtonReported = nil
