@@ -30,6 +30,13 @@ extension TerminalView: NSMenuItemValidation {
     // MARK: - Buttons
 
     override func mouseDown(with event: NSEvent) {
+        if let window, isInTitleBar(event) {
+            // The view extends under the transparent title bar, and AppKit doesn't move a
+            // window by a click on an opaque view, so title bar clicks arrived here and
+            // started a selection. Handle them like a title bar instead.
+            if event.clickCount == 2 { titleBarDoubleClick(window) } else { window.performDrag(with: event) }
+            return
+        }
         window?.makeFirstResponder(self)
         if reportsMouse(event) {
             // The click goes to the program, but it still dismisses our selection,
@@ -55,6 +62,22 @@ extension TerminalView: NSMenuItemValidation {
             }
         }
         setNeedsRender()
+    }
+
+    /// Whether a click is in the title bar strip at the top of the view (the tab bar,
+    /// when shown, handles its own clicks).
+    private func isInTitleBar(_ event: NSEvent) -> Bool {
+        convert(event.locationInWindow, from: nil).y >= bounds.maxY - topInset
+    }
+
+    /// Double-clicking a title bar zooms or minimises, per System Settings › Desktop & Dock
+    /// › "Double-click a window's title bar to".
+    private func titleBarDoubleClick(_ window: NSWindow) {
+        switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+        case "Minimize": window.performMiniaturize(nil)
+        case "None": break
+        default: window.performZoom(nil) // "Maximize" (the default) or "Fill"
+        }
     }
 
     override func mouseDragged(with event: NSEvent) {
