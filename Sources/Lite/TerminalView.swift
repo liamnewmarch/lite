@@ -188,12 +188,21 @@ final class TerminalView: NSView {
 
     // MARK: - Geometry
 
+    /// Height of the title bar (and tab bar) over the view, in points. Read from the window's
+    /// content layout rect rather than `safeAreaInsets`, which can lag a step behind it when
+    /// the tab bar appears or disappears.
+    var topInset: CGFloat {
+        guard let window else { return safeAreaInsets.top }
+        let layoutRect = convert(window.contentLayoutRect, from: nil)
+        return max(0, bounds.maxY - layoutRect.maxY)
+    }
+
     /// Grid size for the current bounds. Pixel-snapped so cells align with the screen.
     func computeGeometry() -> GridGeometry {
         let scale = metalLayer.contentsScale
         let m = renderer.metrics
         let pad = padding.map { NSEdgeInsets(top: $0, left: $0, bottom: $0, right: $0) } ?? Self.defaultPadding
-        let top = Int(((safeAreaInsets.top + pad.top) * scale).rounded())
+        let top = Int(((topInset + pad.top) * scale).rounded())
         let left = Int((pad.left * scale).rounded())
         let w = Int((bounds.width * scale).rounded())
         let h = Int((bounds.height * scale).rounded())
@@ -210,7 +219,9 @@ final class TerminalView: NSView {
                             pixelWidth: cols * m.cellWidth, pixelHeight: rows * m.cellHeight)
     }
 
-    private func updateGeometry() {
+    /// Re-measures the grid; also called when the native tab bar appears or disappears
+    /// (`TerminalWindowController.remeasureTabs`).
+    func updateGeometry() {
         let scale = metalLayer.contentsScale
         metalLayer.drawableSize = CGSize(width: (bounds.width * scale).rounded(),
                                          height: (bounds.height * scale).rounded())

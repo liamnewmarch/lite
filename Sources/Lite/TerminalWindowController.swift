@@ -277,6 +277,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
         guard let newWindow = controller.window else { return nil }
         window.addTabbedWindow(newWindow, ordered: .above)
         newWindow.makeKeyAndOrderFront(nil)
+        Self.remeasureTabs(newWindow.tabbedWindows ?? [])
         controller.start(directory: directory, command: command, title: title)
         return controller
     }
@@ -324,6 +325,22 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
     func windowWillClose(_ notification: Notification) {
         session?.terminate()
         onClose?()
+        // The window has already left its tab group here, so re-measure every window.
+        Self.remeasureTabs(NSApp.windows.filter { $0 !== window })
+    }
+
+    /// The tab bar appears with the second tab and disappears with the last but one, which
+    /// changes how much of each tab's window it covers. Tabs that aren't selected get no
+    /// layout pass then (or when they're shown again), so their top rows ended up under the
+    /// tab bar: re-measure them all once AppKit has updated the bar.
+    /// (Not KVO on `contentLayoutRect`: observing an NSWindow swaps its class for a generated
+    /// subclass, which broke dragging windows by the title bar.)
+    private static func remeasureTabs(_ windows: [NSWindow]) {
+        DispatchQueue.main.async {
+            for case let c as TerminalWindowController in windows.map(\.windowController) {
+                c.terminalView.updateGeometry()
+            }
+        }
     }
 }
 
