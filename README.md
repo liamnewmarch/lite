@@ -1,4 +1,6 @@
-# Lite, aka Liam’s terminal emulator
+# Lite
+
+[Li]am’s [t]erminal [e]mulator
 
 A small, fast, native macOS terminal with AppKit windows and tabs, Metal rendering, and [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) for the terminal emulation. It’s very much a work in progress, built mainly for my own use, so expect rough edges and things to change.
 
