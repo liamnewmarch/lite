@@ -24,11 +24,12 @@ Lite checks for a new release when it starts. When there is one, Lite › Check 
 
 Settings live in `~/.config/lite/config.toml`, which uses [TOML 1.1](https://toml.io/en/v1.1.0). Open it with Lite › Settings… (<kbd>⌘</kbd> <kbd>,</kbd>), which creates it if needed. Changes apply as soon as you save.
 
-A new config starts with two lines:
+A new config starts with these lines:
 
 ```toml
+# Lite config reference https://github.com/liamnewmarch/lite#config
+#
 #:schema /Applications/Lite.app/Contents/Resources/config.schema.json
-# Config reference https://github.com/liamnewmarch/lite#config
 ```
 
 The schema ships inside Lite.app, so editors with a TOML language server (such as [tombi](https://tombi-toml.github.io/tombi/)) can complete, describe and check every setting.

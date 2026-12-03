@@ -293,7 +293,7 @@ public struct Config: Sendable, Equatable {
     /// and checking in editors) and a link to the settings in the README.
     /// `schemaPath` is the running app's bundled schema.
     public static func template(schemaPath: String = ConfigSchema.defaultPath) -> String {
-        "#:schema \(schemaPath)\n# Config reference \(documentationURL)\n\n"
+        "# Lite config reference \(documentationURL)\n#\n#:schema \(schemaPath)\n\n"
     }
 
     /// The settings reference (README).

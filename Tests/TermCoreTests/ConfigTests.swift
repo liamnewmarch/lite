@@ -247,12 +247,13 @@ private func messages(_ d: [Config.Diagnostic]) -> [String] { d.map(\.message) }
 
     @Test func templateIsTheSchemaAndDocsLink() {
         #expect(Config.template() == """
+        # Lite config reference https://github.com/liamnewmarch/lite#config
+        #
         #:schema /Applications/Lite.app/Contents/Resources/config.schema.json
-        # Config reference https://github.com/liamnewmarch/lite#config
 
 
         """)
-        #expect(Config.template(schemaPath: "/x.json").hasPrefix("#:schema /x.json\n"))
+        #expect(Config.template(schemaPath: "/x.json").contains("\n#:schema /x.json\n"))
     }
 
     /// The README's Config section is the settings reference (the template links to it).
