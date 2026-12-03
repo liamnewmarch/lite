@@ -91,7 +91,7 @@ public struct ShellCommand: Sendable {
 public enum LiteInfo {
     /// Calendar versioning (year.month.day of the release, `-N` for another release that day;
     /// see `AppVersion`). Keep in step with Info.plist (a test checks).
-    public static let version = "2026.12.2"
+    public static let version = "2026.12.3"
     public static let homepage = "https://github.com/liamnewmarch/lite"
 }
 
