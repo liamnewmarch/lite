@@ -269,14 +269,17 @@ private func messages(_ d: [Config.Diagnostic]) -> [String] { d.map(\.message) }
         #expect(config.contains("[[profiles]]") && config.contains("[keybind]"))
     }
 
-    /// The app's version (Info.plist, shown in About) and `TERM_PROGRAM_VERSION` match.
+    /// The app's version (Info.plist, shown in About) and `TERM_PROGRAM_VERSION` match; the build
+    /// number is the version with `-N` as `.N`.
     @Test func versionMatchesInfoPlist() throws {
         let plist = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Resources/Info.plist")
         let info = try #require(NSDictionary(contentsOf: plist))
+        let version = try #require(AppVersion(LiteInfo.version))
+        #expect(version.description == LiteInfo.version)
         #expect(info["CFBundleShortVersionString"] as? String == LiteInfo.version)
-        #expect(info["CFBundleVersion"] as? String == LiteInfo.version)
+        #expect(info["CFBundleVersion"] as? String == version.buildNumber)
     }
 
     @Test func schemaIsValidJSONAndAsksForTOML11() throws {

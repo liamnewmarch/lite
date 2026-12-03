@@ -33,6 +33,10 @@ enum MainMenu {
     private static func appMenu() -> NSMenu {
         let menu = NSMenu(title: "Lite")
         menu.addItem(item("About Lite", #selector(AppDelegate.showAbout(_:))))
+        // Its title and action change with the update state (Updater).
+        let updates = item("Check for Updates…", nil)
+        updates.identifier = updatesID
+        menu.addItem(updates)
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(AppDelegate.openSettings(_:)), ","))
         // Shown in place of Settings… while Option is held.
@@ -56,6 +60,7 @@ enum MainMenu {
         return menu
     }
 
+    static let updatesID = NSUserInterfaceItemIdentifier("lite.updates")
     static let profileItemPrefix = "lite.profile."
     static let newWindowWithProfileID = NSUserInterfaceItemIdentifier(profileItemPrefix + "new-window")
     static let newTabWithProfileID = NSUserInterfaceItemIdentifier(profileItemPrefix + "new-tab")

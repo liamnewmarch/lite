@@ -9,6 +9,7 @@
 #   make install    release build, then install to /Applications and link ~/.local/bin/lite
 #                   (works while Lite runs, even from inside it; restart Lite after)
 #   make uninstall  remove /Applications/Lite.app (config is kept)
+#   make release    test, clean build, package, sign and publish a GitHub release (scripts/release.sh)
 #   make icon       regenerate Resources/AppIcon.icns
 #   make clean      (then `make run` etc. build from scratch)
 #
@@ -43,7 +44,7 @@ APP_STAMP := $(APP)/Contents/_CodeSignature/CodeResources
 # Switching between release and debug rebuilds: the stamp for the other config is removed.
 CONFIG_STAMP := $(BUILD_DIR)/.config-$(CONFIG)
 
-.PHONY: all app build run open debug test install uninstall icon clean
+.PHONY: all app build run open debug test install uninstall release icon clean
 
 all: app
 
@@ -94,6 +95,9 @@ install:
 
 uninstall:
 	BIN_DIR="$(BIN_DIR)" scripts/install.sh --uninstall "$(INSTALL_DIR)"
+
+release:
+	scripts/release.sh
 
 $(ICON): scripts/make-icon.swift
 	@set -e; TMP=$$(mktemp -d); SET="$$TMP/AppIcon.iconset"; mkdir -p "$$SET"; \

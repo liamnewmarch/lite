@@ -16,6 +16,10 @@ make install    # installs to /Applications
 
 `make install` also links the `lite` command into `~/.local/bin`: `lite` opens the app, and `lite help` lists commands for scripting it (opening tabs, typing, reading the screen), which needs `control-socket = true` in the config.
 
+## Updates
+
+Lite checks for a new release when it starts. When there is one, Lite › Check for Updates… becomes Download Update…, then Restart to Update. Updates are signed, and Lite only installs ones it can verify.
+
 ## Config
 
 Settings live in `~/.config/lite/config.toml`, which uses [TOML 1.1](https://toml.io/en/v1.1.0). Open it with Lite › Settings… (<kbd>⌘</kbd> <kbd>,</kbd>), which creates it if needed. Changes apply as soon as you save.

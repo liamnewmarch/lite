@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// All profiles, for tabs and the profile menus.
     private(set) var configFile = ConfigFile()
     private var configWatcher: ConfigWatcher?
+    private let updater = Updater()
 
     /// `Lite -e "command"`: run a command in the first window instead of a shell
     /// (like `xterm -e`); the app quits when that window closes.
@@ -29,6 +30,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         configWatcher = ConfigWatcher(url: Config.fileURL) { [weak self] in self?.loadConfig(showErrors: true) }
         newWindow(command: startupCommand)
         NSApp.activate()
+        updater.menuItem = NSApp.mainMenu?.items.lazy.compactMap(\.submenu).compactMap {
+            $0.items.first { $0.identifier == MainMenu.updatesID }
+        }.first
+        if startupCommand == nil { updater.checkAtLaunch() } // not for `-e` runs
     }
 
     /// Standard Mac behaviour: closing the last window keeps the app running (unless
@@ -171,6 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         controlServer?.stop()
+        updater.applicationWillTerminate()
     }
 
     // MARK: - Config
