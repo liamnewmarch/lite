@@ -130,6 +130,18 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
         handlers.needsDisplay = { [weak self] in self?.terminalView.setNeedsRender() }
         handlers.title = { [weak self] title in self?.window?.title = title.isEmpty ? shellName : title }
         handlers.bell = { NSSound.beep() }
+        // OSC 52. The setting is read on each request, so reloads and `lite set-option` apply at once.
+        handlers.clipboardCopy = { [weak self] text in
+            guard let self, config.clipboardAccess != .none else { print("[clipboard] copy refused"); return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            print("[clipboard] copied \(text.utf8.count) bytes")
+        }
+        handlers.clipboardRead = { [weak self] in
+            guard self?.config.clipboardAccess == .readWrite else { print("[clipboard] read refused"); return nil }
+            print("[clipboard] read")
+            return NSPasteboard.general.string(forType: .string) ?? ""
+        }
         handlers.exit = { [weak self] code in
             print("[pty] shell exited with code \(code)")
             self?.closeConfirmed = true // nothing left to confirm

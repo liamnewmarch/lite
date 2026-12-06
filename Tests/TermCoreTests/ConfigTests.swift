@@ -53,6 +53,18 @@ private func messages(_ d: [Config.Diagnostic]) -> [String] { d.map(\.message) }
         #expect(c.quitAfterLastWindowClosed)
     }
 
+    @Test func clipboardAccess() {
+        #expect(Config().clipboardAccess == .write)
+        for (text, value) in [("write", ClipboardAccess.write), ("read-write", .readWrite), ("none", .none)] {
+            let (c, d) = parse("clipboard-access = '\(text)'")
+            #expect(d.isEmpty)
+            #expect(c.clipboardAccess == value)
+        }
+        let (c, d) = parse("clipboard-access = 'paste'")
+        #expect(c.clipboardAccess == .write)
+        #expect(messages(d).contains { $0.contains("clipboard-access") })
+    }
+
     @Test func toml11MultiLineInlineTables() {
         let (c, d) = parse("""
         palette = {

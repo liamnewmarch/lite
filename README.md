@@ -52,6 +52,7 @@ The schema ships inside Lite.app, so editors with a TOML language server (such a
 | `cursor-style` | `'block'`, `'bar'` or `'underline'` (programs can still change it) | `'block'` |
 | `cursor-blink` | `true` or `false` | `false` |
 | `option-as-meta` | Option sends ESC+key (for shell and Emacs shortcuts) instead of typing special characters: `'none'`, `'left'`, `'right'` or `'both'` | `'none'` |
+| `clipboard-access` | Lets programs copy to the clipboard with OSC 52 (tmux, or Helix and Neovim over ssh): `'write'`, `'read-write'` (programs can also read it, remote ones too) or `'none'`. For programs inside tmux, add `set -g set-clipboard on` to `tmux.conf` | `'write'` |
 | `scrollback-limit` | Lines of scrollback per tab | `10000` |
 | `window-padding` | Space around the text: points (`12`), or a multiple of `font-size` (`'1em'`) | A few points |
 | `window-width` | New windows' width in columns, 10–1000 | 800 points |

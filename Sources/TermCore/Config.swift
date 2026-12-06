@@ -5,6 +5,9 @@ import TOML
 /// characters like é or ∑.
 public enum OptionAsMeta: String, Sendable, CaseIterable { case none, left, right, both }
 
+/// What programs may do with the clipboard through OSC 52 (e.g. tmux or Helix over ssh).
+public enum ClipboardAccess: String, Sendable, CaseIterable { case write, readWrite = "read-write", none }
+
 /// Space between the window edges and the text: a fixed size, or relative to the font size.
 public enum WindowPadding: Sendable, Equatable {
     case points(Double)
@@ -30,6 +33,8 @@ public struct Config: Sendable, Equatable {
     public var fontSize: Double = 13
     public var palette: Palette = .default
     public var optionAsMeta: OptionAsMeta = .none
+    /// `clipboard-access`: OSC 52 copies are allowed, reads only with `.readWrite`.
+    public var clipboardAccess: ClipboardAccess = .write
     public var scrollbackLimit = 10_000
     public var cursorStyle: CursorState.Style = .block
     public var cursorBlink = false
@@ -166,6 +171,9 @@ public struct Config: Sendable, Equatable {
                     optionAsMeta = OptionAsMeta(rawValue: s.lowercased())!
                 default: fail("expected 'none', 'left', 'right' or 'both'")
                 }
+            case "clipboard-access":
+                if case .string(let s) = value, let a = ClipboardAccess(rawValue: s.lowercased()) { clipboardAccess = a }
+                else { fail("expected 'write', 'read-write' or 'none'") }
             case "scrollback-limit":
                 if let n = integer() {
                     if n >= 0 { scrollbackLimit = n } else { fail("expected a number of lines, 0 or more") }

@@ -126,6 +126,11 @@ public struct TerminalEngineEvents: Sendable {
     public var reply: @Sendable ([UInt8]) -> Void = { _ in }
     public var title: @Sendable (String) -> Void = { _ in }
     public var bell: @Sendable () -> Void = {}
+    /// OSC 52 write: a program put this text on the clipboard.
+    public var clipboardCopy: @Sendable (String) -> Void = { _ in }
+    /// OSC 52 query: a program asked for the clipboard (`selection` as it sent it, e.g. "c").
+    /// Answer asynchronously, if at all, with `TerminalSession.osc52Reply`.
+    public var clipboardRead: @Sendable (_ selection: String) -> Void = { _ in }
 
     public init() {}
 }

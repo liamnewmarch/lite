@@ -95,6 +95,32 @@ private func rowText(_ g: GridSnapshot, _ row: Int) -> String {
         #expect(reply.hasPrefix("\u{1B}[?"))
         #expect(title.withLock { $0 } == "hello")
     }
+
+    @Test func osc52CopyIsReported() {
+        let copies = Mutex<[String]>([])
+        var events = TerminalEngineEvents()
+        events.clipboardCopy = { t in copies.withLock { $0.append(t) } }
+        let e = SwiftTermEngine(cols: 10, rows: 3, events: events)
+        feed(e, "\u{1B}]52;c;aGVsbG8=\u{07}")          // BEL
+        feed(e, "\u{1B}]52;;aMOpbGxv\u{1B}\\")        // ST, empty selection, "héllo"
+        #expect(copies.withLock { $0 } == ["hello", "héllo"])
+    }
+
+    @Test func osc52ReadIsReportedWithoutReply() {
+        let replies = Mutex<[UInt8]>([])
+        let reads = Mutex<[String]>([])
+        var events = TerminalEngineEvents()
+        events.reply = { b in replies.withLock { $0 += b } }
+        events.clipboardRead = { sel in reads.withLock { $0.append(sel) } }
+        let e = SwiftTermEngine(cols: 10, rows: 3, events: events)
+        feed(e, "\u{1B}]52;c;?\u{07}")
+        #expect(reads.withLock { $0 } == ["c"])
+        #expect(replies.withLock { $0 }.isEmpty) // the session answers later, if allowed
+    }
+
+    @Test func osc52Reply() {
+        #expect(TerminalSession.osc52Reply(selection: "c", text: "hi") == Array("\u{1B}]52;c;aGk=\u{1B}\\".utf8))
+    }
 }
 
 @Suite struct KeyEncoderTests {

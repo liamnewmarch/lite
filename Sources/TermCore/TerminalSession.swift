@@ -15,6 +15,10 @@ public final class TerminalSession: @unchecked Sendable {
         public var needsDisplay: @MainActor @Sendable () -> Void = {}
         public var title: @MainActor @Sendable (String) -> Void = { _ in }
         public var bell: @MainActor @Sendable () -> Void = {}
+        /// OSC 52: put this text on the clipboard (if allowed).
+        public var clipboardCopy: @MainActor @Sendable (String) -> Void = { _ in }
+        /// OSC 52 query: the clipboard's text, or nil to refuse (the program gets no reply).
+        public var clipboardRead: @MainActor @Sendable () -> String? = { nil }
         public var exit: @MainActor @Sendable (Int32) -> Void = { _ in }
         public init() {}
     }
@@ -50,6 +54,12 @@ public final class TerminalSession: @unchecked Sendable {
         events.reply = { bytes in sink.write(bytes) }
         events.title = { title in Task { @MainActor in handlers.title(title) } }
         events.bell = { Task { @MainActor in handlers.bell() } }
+        events.clipboardCopy = { text in Task { @MainActor in handlers.clipboardCopy(text) } }
+        events.clipboardRead = { selection in
+            Task { @MainActor in
+                if let text = handlers.clipboardRead() { sink.write(Self.osc52Reply(selection: selection, text: text)) }
+            }
+        }
         let engine = SwiftTermEngine(cols: Int(size.cols), rows: Int(size.rows), scrollback: options.scrollback,
                                      cursorStyle: options.cursorStyle, cursorBlink: options.cursorBlink,
                                      events: events)
@@ -80,6 +90,11 @@ public final class TerminalSession: @unchecked Sendable {
 
     public func write(_ bytes: some Sequence<UInt8>) { pty.write(bytes) }
     public func write(_ string: String) { pty.write(string) }
+
+    /// The answer to an OSC 52 query: `ESC ] 52 ; <selection> ; <base64 text> ESC \`.
+    public static func osc52Reply(selection: String, text: String) -> [UInt8] {
+        Array("\u{1B}]52;\(selection);\(Data(text.utf8).base64EncodedString())\u{1B}\\".utf8)
+    }
 
     /// Resizes the engine first, then the PTY, so output produced for the new
     /// size is parsed at the new size.

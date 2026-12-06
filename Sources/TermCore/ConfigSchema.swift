@@ -64,6 +64,8 @@ public enum ConfigSchema {
         Setting(key: "option-as-meta", description: "Option key as Meta (sends ESC+key, for shell/emacs shortcuts) instead of typing special characters: 'none' (default), 'left', 'right' or 'both'.",
                 schema: ["anyOf": [["enum": ["none", "left", "right", "both"]], ["type": "boolean"]], "default": "none"],
                 example: .string("right"), override: .tab(live: true)),
+        Setting(key: "clipboard-access", description: "Lets programs use the clipboard with OSC 52, e.g. tmux or Helix over ssh: 'write' (default) lets them copy to it, 'read-write' also lets them read it (any program in the tab, remote ones too, could read what you copied), 'none' neither.",
+                schema: ["enum": ["write", "read-write", "none"], "default": "write"], example: .string("read-write"), override: .tab(live: true)),
         Setting(key: "scrollback-limit", description: "Lines of scrollback per tab (applies to new tabs). Default: 10000.",
                 schema: ["type": "integer", "minimum": 0, "default": 10000], example: .integer(10000), override: .tab(live: false)),
         Setting(key: "cursor-style", description: "Default cursor shape: 'block' (default), 'bar' or 'underline'. Programs can still change it.",

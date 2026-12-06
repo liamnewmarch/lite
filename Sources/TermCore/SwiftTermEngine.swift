@@ -305,6 +305,16 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
         func send(source: Terminal, data: ArraySlice<UInt8>) { events.reply(Array(data)) }
         func setTerminalTitle(source: Terminal, title: String) { events.title(title) }
         func bell(source: Terminal) { events.bell() }
+        // OSC 52 (SwiftTerm parses it and decodes the base64).
+        func clipboardCopy(source: Terminal, content: TerminalData) {
+            events.clipboardCopy(String(decoding: content, as: UTF8.self))
+        }
+        /// Claims every read, so SwiftTerm's synchronous `clipboardRead` (on the PTY thread,
+        /// lock held) is never used; the host replies later, or not at all.
+        func clipboardReadRequest(source: Terminal, selection: String) -> Bool {
+            events.clipboardRead(selection)
+            return true
+        }
         func showCursor(source: Terminal) { cursorVisible = true }
         func hideCursor(source: Terminal) { cursorVisible = false }
         func cursorStyleChanged(source: Terminal, newStyle: CursorStyle) {
