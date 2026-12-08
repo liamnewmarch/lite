@@ -54,6 +54,7 @@ public final class TerminalSession: @unchecked Sendable {
         events.reply = { bytes in sink.write(bytes) }
         events.title = { title in Task { @MainActor in handlers.title(title) } }
         events.bell = { Task { @MainActor in handlers.bell() } }
+        events.redraw = { Task { @MainActor in handlers.needsDisplay() } }
         events.clipboardCopy = { text in Task { @MainActor in handlers.clipboardCopy(text) } }
         events.clipboardRead = { selection in
             Task { @MainActor in

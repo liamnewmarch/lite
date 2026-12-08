@@ -73,6 +73,13 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
     public func snapshot(into grid: inout GridSnapshot) -> Bool {
         terminal.terminalLock.withLock {
             let cols = terminal.cols, rows = terminal.rows
+            // Synchronized output (DECSET 2026): the program is mid-update, so keep showing
+            // the last frame (tmux, Helix and others redraw inside it to avoid tearing).
+            // The changes stay pending until it ends; SwiftTerm ends it after 1 s regardless.
+            // A resize can't wait: the grid must match the new size.
+            if terminal.synchronizedOutputActive, !needsFullSnapshot, grid.cols == cols, grid.rows == rows {
+                return false
+            }
             var changedRows: ClosedRange<Int>?
             if needsFullSnapshot || grid.cols != cols || grid.rows != rows {
                 grid = GridSnapshot(cols: cols, rows: rows)
@@ -364,6 +371,9 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
         func send(source: Terminal, data: ArraySlice<UInt8>) { events.reply(Array(data)) }
         func setTerminalTitle(source: Terminal, title: String) { events.title(title) }
         func bell(source: Terminal) { events.bell() }
+        func synchronizedOutputChanged(source: Terminal, active: Bool) {
+            if !active { events.redraw() }
+        }
         // OSC 52 (SwiftTerm parses it and decodes the base64).
         func clipboardCopy(source: Terminal, content: TerminalData) {
             events.clipboardCopy(String(decoding: content, as: UTF8.self))

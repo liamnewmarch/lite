@@ -129,6 +129,9 @@ public struct TerminalEngineEvents: Sendable {
     public var reply: @Sendable ([UInt8]) -> Void = { _ in }
     public var title: @Sendable (String) -> Void = { _ in }
     public var bell: @Sendable () -> Void = {}
+    /// The screen changed without new output, so draw again: synchronized output (DECSET
+    /// 2026) ended on its timeout. Output itself is followed by a redraw anyway.
+    public var redraw: @Sendable () -> Void = {}
     /// OSC 52 write: a program put this text on the clipboard.
     public var clipboardCopy: @Sendable (String) -> Void = { _ in }
     /// OSC 52 query: a program asked for the clipboard (`selection` as it sent it, e.g. "c").

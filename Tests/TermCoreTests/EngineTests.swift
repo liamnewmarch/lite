@@ -118,6 +118,48 @@ private func rowText(_ g: GridSnapshot, _ row: Int) -> String {
         #expect(replies.withLock { $0 }.isEmpty) // the session answers later, if allowed
     }
 
+    @Test func synchronizedOutputHoldsTheFrame() {
+        let redraws = Mutex(0)
+        var events = TerminalEngineEvents()
+        events.redraw = { redraws.withLock { $0 += 1 } }
+        let e = SwiftTermEngine(cols: 20, rows: 3, events: events)
+        feed(e, "old")
+        var g = GridSnapshot(cols: 0, rows: 0)
+        e.snapshot(into: &g)
+        feed(e, "\u{1B}[?2026h\rnew")
+        #expect(!e.snapshot(into: &g))
+        #expect(rowText(g, 0) == "old") // mid-update: the last frame stays
+        feed(e, "\u{1B}[?2026l")
+        #expect(e.snapshot(into: &g))
+        #expect(rowText(g, 0) == "new")
+        #expect(redraws.withLock { $0 } == 1)
+    }
+
+    @Test func synchronizedOutputTimesOut() async throws {
+        let redraws = Mutex(0)
+        var events = TerminalEngineEvents()
+        events.redraw = { redraws.withLock { $0 += 1 } }
+        let e = SwiftTermEngine(cols: 20, rows: 3, events: events)
+        var g = GridSnapshot(cols: 0, rows: 0)
+        e.snapshot(into: &g)
+        feed(e, "\u{1B}[?2026hstuck") // never ended
+        #expect(!e.snapshot(into: &g))
+        try await Task.sleep(for: .milliseconds(1300)) // SwiftTerm's 1 s valve
+        #expect(redraws.withLock { $0 } == 1)
+        #expect(e.snapshot(into: &g))
+        #expect(rowText(g, 0) == "stuck")
+    }
+
+    @Test func synchronizedOutputDoesNotHoldAResize() {
+        let e = SwiftTermEngine(cols: 20, rows: 3, events: .init())
+        var g = GridSnapshot(cols: 0, rows: 0)
+        e.snapshot(into: &g)
+        feed(e, "\u{1B}[?2026h")
+        e.resize(cols: 30, rows: 4)
+        #expect(e.snapshot(into: &g))
+        #expect(g.cols == 30 && g.rows == 4)
+    }
+
     @Test func osc52Reply() {
         #expect(TerminalSession.osc52Reply(selection: "c", text: "hi") == Array("\u{1B}]52;c;aGk=\u{1B}\\".utf8))
     }
