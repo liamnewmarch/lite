@@ -22,11 +22,22 @@ make install    # installs to /Applications
 
 Hold Cmd to underline the link under the mouse, and Cmd-click to open it. Lite finds URLs in the text and the hyperlinks programs mark with OSC 8 (`ls --hyperlink`, `delta`, compilers), and opens them with macOS. It also finds file paths, like `Sources/Lite/AppDelegate.swift:239` in compiler or `grep -n` output: they open in `$EDITOR` in a new tab, at that line, and folders open in Finder. Cmd-click works even when a program like tmux or vim has the mouse.
 
-tmux removes OSC 8 hyperlinks unless the terminal is listed with the `hyperlinks` feature. To pass them through, add this to `tmux.conf`:
+In tmux, OSC 8 hyperlinks need the `hyperlinks` feature (see [tmux](#tmux)).
+
+## tmux
+
+tmux only passes some things through to the terminal when it's told the terminal supports them. For Lite, add this to `tmux.conf`, then detach and reattach:
 
 ```
-set -as terminal-features ',xterm*:hyperlinks'
+set -as terminal-features ',xterm-256color:hyperlinks:strikethrough:sync:usstyle'
 ```
+
+- `hyperlinks`: OSC 8 hyperlinks, which tmux otherwise removes.
+- `strikethrough`: crossed-out text.
+- `sync`: synchronized output, so tmux's redraws appear all at once instead of in pieces.
+- `usstyle`: curly, dotted, dashed and double underlines, and underline colours (Helix and Neovim use them for diagnostics and spelling).
+
+Lite's defaults already cover the rest (24-bit colour, the clipboard, cursor styles, focus events, titles).
 
 ## Updates
 

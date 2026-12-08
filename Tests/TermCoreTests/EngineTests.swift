@@ -37,6 +37,23 @@ private func rowText(_ g: GridSnapshot, _ row: Int) -> String {
         #expect(g[4, 0].attrs.contains(.inverse))
     }
 
+    @Test func underlineStylesAndColours() {
+        let e = SwiftTermEngine(cols: 20, rows: 2, events: .init())
+        feed(e, "\u{1B}[4mA\u{1B}[4:2mB\u{1B}[4:3mC\u{1B}[4:4mD\u{1B}[4:5mE\u{1B}[4:0mF")
+        feed(e, "\u{1B}[4:3;58:2::255:0:0mG\u{1B}[58;5;12mH\u{1B}[59mI\u{1B}[0m")
+        var g = GridSnapshot(cols: 0, rows: 0)
+        e.snapshot(into: &g)
+        let styles: [UnderlineStyle] = [.single, .double, .curly, .dotted, .dashed]
+        for (col, style) in styles.enumerated() {
+            #expect(g[col, 0].attrs.contains(.underline) && g[col, 0].underlineStyle == style)
+        }
+        #expect(!g[5, 0].attrs.contains(.underline)) // 4:0 = off
+        #expect(g[6, 0].underlineStyle == .curly && g[6, 0].underlineColor == .rgb(255, 0, 0))
+        #expect(g[7, 0].underlineColor == .indexed(12))
+        #expect(g[8, 0].underlineColor == .default) // 59 = back to the text colour
+        #expect(g[0, 0].underlineColor == .default)
+    }
+
     @Test func wideCharactersAndClusters() {
         let e = SwiftTermEngine(cols: 10, rows: 1, events: .init())
         feed(e, "日a👍🏽")

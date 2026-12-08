@@ -9,7 +9,8 @@ import TermCore
 ///
 /// Each frame:
 /// 1. Walk the grid on the CPU and build three instance lists: background rects,
-///    glyph quads, and decoration rects (underline/strikethrough/cursor shapes).
+///    glyph quads, decoration rects (underline/strikethrough/cursor shapes), and curly
+///    underline bands.
 /// 2. Copy them into one GPU buffer (one of three, rotated; see `inflight`).
 /// 3. Encode a render pass: clear to the background colour, then one instanced draw
 ///    per list (plus two for the debug overlay). Each draw is "draw this 4-vertex
@@ -45,6 +46,8 @@ public final class TerminalRenderer {
     private var rects: [RectInstance] = []
     private var glyphs: [GlyphInstance] = []
     private var decorations: [RectInstance] = []
+    /// Curly underlines: one band per cell, the wave drawn by `curly_fragment`.
+    private var curls: [RectInstance] = []
     private var overlayRects: [RectInstance] = []
     private var overlayGlyphs: [GlyphInstance] = []
 
@@ -125,6 +128,7 @@ public final class TerminalRenderer {
             rects.count * MemoryLayout<RectInstance>.stride,
             glyphs.count * MemoryLayout<GlyphInstance>.stride,
             decorations.count * MemoryLayout<RectInstance>.stride,
+            curls.count * MemoryLayout<RectInstance>.stride,
             overlayRects.count * MemoryLayout<RectInstance>.stride,
             overlayGlyphs.count * MemoryLayout<GlyphInstance>.stride,
         ]
@@ -138,7 +142,7 @@ public final class TerminalRenderer {
                 cursor += src.count
             }
         }
-        copy(rects); copy(glyphs); copy(decorations); copy(overlayRects); copy(overlayGlyphs)
+        copy(rects); copy(glyphs); copy(decorations); copy(curls); copy(overlayRects); copy(overlayGlyphs)
 
         // A render pass: which texture to draw into, and to clear it first.
         let pass = MTLRenderPassDescriptor()
@@ -165,8 +169,9 @@ public final class TerminalRenderer {
         drawQuads(context.rectPipeline, rects.count, offsets[0])
         drawQuads(context.glyphPipeline, glyphs.count, offsets[1])
         drawQuads(context.rectPipeline, decorations.count, offsets[2])
-        drawQuads(context.rectPipeline, overlayRects.count, offsets[3])
-        drawQuads(context.glyphPipeline, overlayGlyphs.count, offsets[4])
+        drawQuads(context.curlyPipeline, curls.count, offsets[3])
+        drawQuads(context.rectPipeline, overlayRects.count, offsets[4])
+        drawQuads(context.glyphPipeline, overlayGlyphs.count, offsets[5])
         enc.endEncoding()
 
         let timings = self.timings
@@ -176,7 +181,7 @@ public final class TerminalRenderer {
             semaphore.signal()
         }
         timings.recordCPU(ms: (ContinuousClock.now - cpuStart).milliseconds,
-                          instances: rects.count + glyphs.count + decorations.count)
+                          instances: rects.count + glyphs.count + decorations.count + curls.count)
         return cb
     }
 
@@ -195,6 +200,7 @@ public final class TerminalRenderer {
         rects.removeAll(keepingCapacity: true)
         glyphs.removeAll(keepingCapacity: true)
         decorations.removeAll(keepingCapacity: true)
+        curls.removeAll(keepingCapacity: true)
 
         let m = metrics
         let cw = m.cellWidth, ch = m.cellHeight
@@ -252,7 +258,8 @@ public final class TerminalRenderer {
                     }
                 }
                 if cell.attrs.contains(.underline) {
-                    appendRect(&decorations, x, y + m.underlineY, span * cw, m.underlineThickness, fg.packed())
+                    let color = cell.underlineColor == .default ? fg : palette.resolve(cell.underlineColor, foreground: true)
+                    appendUnderline(cell.underlineStyle, x: x, y: y, width: span * cw, origin: origin.x, color: color.packed())
                 }
                 if cell.attrs.contains(.strikethrough) {
                     appendRect(&decorations, x, y + m.strikethroughY, span * cw, m.underlineThickness, fg.packed())
@@ -278,6 +285,49 @@ public final class TerminalRenderer {
                 appendRect(&decorations, x, y, t, ch, color)
                 appendRect(&decorations, x + w - t, y, t, ch, color)
             case .block: break
+            }
+        }
+    }
+
+    /// One cell's underline. Patterns (dots, dashes, waves) repeat per cell, so a run of
+    /// cells joins up seamlessly.
+    private func appendUnderline(_ style: UnderlineStyle, x: Int, y: Int, width: Int, origin: Int, color: UInt32) {
+        let m = metrics
+        let t = m.underlineThickness, cw = m.cellWidth, ch = m.cellHeight
+        switch style {
+        case .single:
+            appendRect(&decorations, x, y + m.underlineY, width, t, color)
+        case .double:
+            // Two lines a thickness apart, moved up if the lower one would leave the cell.
+            let top = min(m.underlineY, ch - 3 * t)
+            appendRect(&decorations, x, y + top, width, t, color)
+            appendRect(&decorations, x, y + top + 2 * t, width, t, color)
+        case .dotted:
+            // Square dots on a 2t grid counted from the left edge of the text, so neighbouring
+            // cells continue the same rhythm even when the cell width isn't a multiple of 2t.
+            let step = 2 * t
+            var dx = (step - (x - origin) % step) % step
+            while dx < width {
+                appendRect(&decorations, x + dx, y + m.underlineY, min(t, width - dx), t, color)
+                dx += step
+            }
+        case .dashed:
+            // One dash per cell, centred: half the cell, so dashes and gaps alternate evenly.
+            let dash = max(t, cw / 2), gap = cw - dash
+            var dx = 0
+            while dx < width {
+                appendRect(&decorations, x + dx + gap / 2, y + m.underlineY, dash, t, color)
+                dx += cw
+            }
+        case .curly:
+            // A band 4t tall (at least 4 px) centred on the underline and kept inside the
+            // cell. The shader draws one sine period per cell across it, anti-aliased.
+            let h = max(4, 4 * t)
+            let top = min(ch - h, m.underlineY + t / 2 - h / 2)
+            var dx = 0
+            while dx < width {
+                appendRect(&curls, x + dx, y + top, cw, h, color)
+                dx += cw
             }
         }
     }

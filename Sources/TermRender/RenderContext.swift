@@ -14,6 +14,8 @@ public final class RenderContext {
     public let queue: any MTLCommandQueue
     let rectPipeline: any MTLRenderPipelineState
     let glyphPipeline: any MTLRenderPipelineState
+    /// Curly underlines: `RectInstance` bands, with the wave computed per pixel.
+    let curlyPipeline: any MTLRenderPipelineState
     /// How long compiling the shaders from source took (shown in the debug overlay).
     public let shaderCompileMs: Double
 
@@ -71,6 +73,7 @@ public final class RenderContext {
         }
         rectPipeline = try pipeline("rect_vertex", "rect_fragment")
         glyphPipeline = try pipeline("glyph_vertex", "glyph_fragment")
+        curlyPipeline = try pipeline("curly_vertex", "curly_fragment")
         print(String(format: "[metal] %@, shaders compiled in %.1f ms", device.name, shaderCompileMs))
     }
 

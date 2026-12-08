@@ -319,6 +319,10 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
             previousWide = width == 2
 
             var cell = Cell(fg: Self.color(attr.fg), bg: Self.color(attr.bg), attrs: attrs)
+            if attrs.contains(.underline) {
+                cell.underlineStyle = Self.underlineStyle(attr.underlineStyle)
+                cell.underlineColor = attr.underlineColor.map(Self.color) ?? .default
+            }
             if !attrs.contains(.wideTrailer) {
                 // getText() is the only public accessor; for single scalars it's an
                 // inline small String (no allocation).
@@ -341,6 +345,16 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
         case .defaultInvertedColor: .defaultInverted
         case .ansi256(let code): .indexed(code)
         case .trueColor(let r, let g, let b): .rgb(r, g, b)
+        }
+    }
+
+    private static func underlineStyle(_ s: SwiftTerm.UnderlineStyle) -> TermCore.UnderlineStyle {
+        switch s {
+        case .none, .single: .single // plain SGR 4 sets only the style bit
+        case .double: .double
+        case .curly: .curly
+        case .dotted: .dotted
+        case .dashed: .dashed
         }
     }
 

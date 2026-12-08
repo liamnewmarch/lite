@@ -32,6 +32,12 @@ public struct CellAttributes: OptionSet, Sendable, Hashable {
     public static let wideTrailer   = CellAttributes(rawValue: 1 << 8)
 }
 
+/// How `.underline` is drawn (SGR 4:1…4:5). Kitty's styled underlines, used by editors for
+/// diagnostics and spelling (curly) and by tmux with its `usstyle` feature.
+public enum UnderlineStyle: UInt8, Sendable, Hashable {
+    case single, double, curly, dotted, dashed
+}
+
 public struct Cell: Sendable, Hashable {
     /// First (often only) Unicode scalar; 0 means empty.
     public var scalar: UInt32
@@ -40,14 +46,21 @@ public struct Cell: Sendable, Hashable {
     public var fg: TermColor
     public var bg: TermColor
     public var attrs: CellAttributes
+    /// Only meaningful with `.underline`.
+    public var underlineStyle: UnderlineStyle
+    /// SGR 58; `.default` = the text colour.
+    public var underlineColor: TermColor
 
     public init(scalar: UInt32 = 0, cluster: UInt32 = 0, fg: TermColor = .default,
-                bg: TermColor = .default, attrs: CellAttributes = []) {
+                bg: TermColor = .default, attrs: CellAttributes = [],
+                underlineStyle: UnderlineStyle = .single, underlineColor: TermColor = .default) {
         self.scalar = scalar
         self.cluster = cluster
         self.fg = fg
         self.bg = bg
         self.attrs = attrs
+        self.underlineStyle = underlineStyle
+        self.underlineColor = underlineColor
     }
 
     public static let blank = Cell()

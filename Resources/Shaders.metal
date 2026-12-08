@@ -64,6 +64,47 @@ fragment float4 rect_fragment(RectOut in [[stage_in]]) {
     return in.color;
 }
 
+// MARK: - Curly underlines
+//
+// Each instance is a band one cell wide and 4 × the line thickness tall. The fragment
+// shader draws one period of a sine wave across it: for each pixel, the distance to the
+// curve (vertical distance, divided by the slope's length so steep parts aren't thinner)
+// becomes coverage, which anti-aliases the edge. Rects can't draw a smooth curve.
+
+struct CurlyOut {
+    float4 position [[position]];
+    float2 local;  // px from the band's top-left
+    float2 size;   // px
+    float4 color;
+};
+
+vertex CurlyOut curly_vertex(uint vid [[vertex_id]],
+                             uint iid [[instance_id]],
+                             const device RectInstance *instances [[buffer(0)]],
+                             constant Uniforms &u [[buffer(1)]]) {
+    RectInstance r = instances[iid];
+    float2 local = corners[vid] * float2(r.size);
+    CurlyOut out;
+    out.position = to_clip(float2(r.origin) + local, u.viewportSize);
+    out.local = local;
+    out.size = float2(r.size);
+    out.color = unpack_color(r.color);
+    return out;
+}
+
+fragment float4 curly_fragment(CurlyOut in [[stage_in]]) {
+    float h = in.size.y;
+    float thickness = max(1.0, h / 4.0);
+    float amplitude = (h - thickness) / 2.0;
+    float k = 2.0 * M_PI_F / in.size.x;
+    float curve = h / 2.0 - amplitude * sin(in.local.x * k);
+    float slope = amplitude * k * cos(in.local.x * k);
+    float distance = abs(in.local.y - curve) / sqrt(1.0 + slope * slope);
+    float coverage = clamp(thickness / 2.0 + 0.5 - distance, 0.0, 1.0);
+    float a = in.color.a * coverage;
+    return float4(in.color.rgb * a, a);
+}
+
 // MARK: - Glyphs from the atlas
 
 struct GlyphOut {

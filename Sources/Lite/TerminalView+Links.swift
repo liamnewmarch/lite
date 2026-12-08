@@ -48,7 +48,10 @@ extension TerminalView {
             let hi = row == link.end.row ? link.end.col : frame.cols - 1
             guard lo <= hi else { continue }
             for col in lo...min(hi, frame.cols - 1) {
-                frame.cells[(row - top) * frame.cols + col].attrs.insert(.underline)
+                let i = (row - top) * frame.cols + col
+                frame.cells[i].attrs.insert(.underline)
+                frame.cells[i].underlineStyle = .single // over a program's curly one, say
+                frame.cells[i].underlineColor = .default
             }
         }
     }
