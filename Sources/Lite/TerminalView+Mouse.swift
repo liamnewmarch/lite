@@ -40,6 +40,11 @@ extension TerminalView: NSMenuItemValidation {
             return
         }
         window?.makeFirstResponder(self)
+        // Cmd-click on a link opens it, even when the program takes the mouse (as Shift selects).
+        if event.clickCount == 1, Self.wantsLinks(event.modifierFlags), let link = link(at: event.locationInWindow) {
+            open(link)
+            return
+        }
         if reportsMouse(event) {
             // The click goes to the program, but it still dismisses our selection,
             // as a plain click does in the shell.
@@ -121,8 +126,13 @@ extension TerminalView: NSMenuItemValidation {
     }
 
     override func mouseMoved(with event: NSEvent) {
+        updateHoveredLink(flags: event.modifierFlags)
         guard let session, session.modes.mouseMotion, !event.modifierFlags.contains(.shift) else { return }
         report(.move, button: 0, event: event)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        if hoveredLink != nil { hoveredLink = nil; NSCursor.arrow.set(); setNeedsRender() }
     }
 
     override func rightMouseDown(with event: NSEvent) {

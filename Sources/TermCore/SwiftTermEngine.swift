@@ -146,6 +146,65 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
         }
     }
 
+    public func linkCandidate(at point: GridPoint) -> LinkCandidate? {
+        terminal.terminalLock.withLock {
+            guard let line = terminal.getScrollInvariantLine(row: point.row),
+                  point.col >= 0, point.col < line.count else { return nil }
+            if let uri = hyperlink(line[point.col]) {
+                return hyperlinkSpan(uri: uri, at: point)
+            }
+            // The logical line: up while this row continues the one above, down while the next
+            // row continues this one.
+            var first = point.row
+            while point.row - first < LinkCandidate.maxRows,
+                  terminal.getScrollInvariantLine(row: first)?.isWrapped == true,
+                  terminal.getScrollInvariantLine(row: first - 1) != nil { first -= 1 }
+            var cells: [String] = [], points: [GridPoint] = []
+            var index = 0
+            var row = first
+            while let (rowCells, wraps) = lineLocked(row) {
+                if row == point.row { index = cells.count + min(point.col, rowCells.count - 1) }
+                cells += rowCells
+                points += rowCells.indices.map { GridPoint(row: row, col: $0) }
+                guard wraps, row - point.row < LinkCandidate.maxRows else { break }
+                row += 1
+            }
+            return .text(cells: cells, points: points, index: index)
+        }
+    }
+
+    /// The URI of an OSC 8 hyperlink on this cell (SwiftTerm stores "params;URI").
+    private func hyperlink(_ cd: CharData) -> String? {
+        guard cd.hasPayload, let payload = cd.getPayload() as? String,
+              let sep = payload.firstIndex(of: ";") else { return nil }
+        let uri = payload[payload.index(after: sep)...]
+        return uri.isEmpty ? nil : String(uri)
+    }
+
+    /// The cells around `point` that carry the same hyperlink, across soft-wrapped rows.
+    private func hyperlinkSpan(uri: String, at point: GridPoint) -> LinkCandidate {
+        func same(_ p: GridPoint) -> Bool {
+            guard let line = terminal.getScrollInvariantLine(row: p.row), p.col >= 0, p.col < line.count else { return false }
+            return hyperlink(line[p.col]) == uri
+        }
+        func step(_ p: GridPoint, by d: Int) -> GridPoint? {
+            guard let line = terminal.getScrollInvariantLine(row: p.row) else { return nil }
+            let col = p.col + d
+            if col >= 0 && col < line.count { return GridPoint(row: p.row, col: col) }
+            if d < 0, line.isWrapped, let above = terminal.getScrollInvariantLine(row: p.row - 1) {
+                return GridPoint(row: p.row - 1, col: above.count - 1)
+            }
+            if d > 0, terminal.getScrollInvariantLine(row: p.row + 1)?.isWrapped == true {
+                return GridPoint(row: p.row + 1, col: 0)
+            }
+            return nil
+        }
+        var start = point, end = point
+        while abs(start.row - point.row) <= LinkCandidate.maxRows, let p = step(start, by: -1), same(p) { start = p }
+        while abs(end.row - point.row) <= LinkCandidate.maxRows, let p = step(end, by: 1), same(p) { end = p }
+        return .hyperlink(url: uri, start: start, end: end)
+    }
+
     private func lineLocked(_ absoluteRow: Int) -> (cells: [String], wrapsIntoNext: Bool)? {
         guard let line = terminal.getScrollInvariantLine(row: absoluteRow) else { return nil }
         var cells: [String] = []

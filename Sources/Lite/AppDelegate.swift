@@ -238,12 +238,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func openSettings(_ sender: Any?) {
         guard let url = ensureConfigFile() else { NSSound.beep(); return }
-        let command = "exec ${EDITOR:-vi} \(shellQuoted(url.path))"
-        let directory = url.deletingLastPathComponent().path
+        openInEditor(path: url.path, title: "Settings")
+    }
+
+    /// Opens a file in `$EDITOR` (at a line, if given) in a new tab of the key window, or a
+    /// new window. Settings… and Cmd-clicked file paths. Runs through the login shell, which
+    /// reads `$EDITOR` from the shell profile (a Dock-launched app doesn't inherit it).
+    func openInEditor(path: String, line: Int? = nil, column: Int? = nil, title: String? = nil) {
+        let command = EditorCommand.shell(path: path, line: line, column: column)
+        let directory = (path as NSString).deletingLastPathComponent
+        let title = title ?? (path as NSString).lastPathComponent
         if let key = keyController {
-            key.addTab(directory: directory, command: command, title: "Settings")
+            key.addTab(directory: directory, command: command, title: title)
         } else {
-            newWindow(command: command, title: "Settings")
+            newWindow(command: command, title: title, directory: directory)
         }
     }
 
@@ -274,11 +282,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         configWatcher?.restart() // the directory may not have existed before
         return url
-    }
-
-    /// 'single-quoted' for POSIX shells (bash, zsh, sh).
-    private func shellQuoted(_ s: String) -> String {
-        "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
     @objc func reloadConfig(_ sender: Any?) {

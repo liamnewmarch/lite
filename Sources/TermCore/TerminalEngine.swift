@@ -39,6 +39,9 @@ public protocol TerminalEngine: AnyObject, Sendable {
     /// Text between two points (inclusive). Soft-wrapped lines are joined; hard line
     /// breaks become "\n"; trailing blanks are trimmed.
     func text(from start: GridPoint, to end: GridPoint) -> String
+    /// What's under a cell for Cmd-click: an OSC 8 hyperlink, or the logical line around it
+    /// (soft-wrapped rows joined, at most `LinkCandidate.maxRows`). See `LinkCandidate.link`.
+    func linkCandidate(at point: GridPoint) -> LinkCandidate?
 
     // MARK: Mouse reporting
 

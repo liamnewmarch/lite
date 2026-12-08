@@ -52,6 +52,7 @@ extension TerminalView: @MainActor NSTextInputClient, @MainActor TerminalKeyboar
     }
 
     override func flagsChanged(with event: NSEvent) {
+        updateHoveredLink(flags: event.modifierFlags) // Cmd shows links under the mouse
         router.flagsChanged(event)
         super.flagsChanged(with: event)
     }

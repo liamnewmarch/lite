@@ -18,6 +18,16 @@ make install    # installs to /Applications
 
 `make install` also links the `lite` command into `~/.local/bin`: `lite` opens the app, and `lite help` lists commands for scripting it (opening tabs, typing, reading the screen), which needs `control-socket = true` in the config.
 
+## Links
+
+Hold Cmd to underline the link under the mouse, and Cmd-click to open it. Lite finds URLs in the text and the hyperlinks programs mark with OSC 8 (`ls --hyperlink`, `delta`, compilers), and opens them with macOS. It also finds file paths, like `Sources/Lite/AppDelegate.swift:239` in compiler or `grep -n` output: they open in `$EDITOR` in a new tab, at that line, and folders open in Finder. Cmd-click works even when a program like tmux or vim has the mouse.
+
+tmux removes OSC 8 hyperlinks unless the terminal is listed with the `hyperlinks` feature. To pass them through, add this to `tmux.conf`:
+
+```
+set -as terminal-features ',xterm*:hyperlinks'
+```
+
 ## Updates
 
 Lite checks for a new release when it starts. When there is one, Lite › Check for Updates… becomes Download Update…, then Restart to Update. Updates are signed, and Lite only installs ones it can verify.

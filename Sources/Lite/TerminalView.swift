@@ -67,6 +67,7 @@ final class TerminalView: NSView {
     var titleBarMouseDown: NSPoint?        // where a press in the title bar strip was (window coords)
     var scrollAccumulator: CGFloat = 0     // fractional rows from trackpad deltas
     var autoscrollTimer: Timer?
+    var hoveredLink: TerminalLink?         // underlined while Cmd is held (TerminalView+Links.swift)
 
     private var displayLink: CADisplayLink?
     private var needsRender = true
@@ -136,6 +137,7 @@ final class TerminalView: NSView {
                     self?.blinkOn = true
                     self?.setNeedsRender()
                     if resigned { self?.keyboardFocusLost() }
+                    self?.updateHoveredLink()
                 }
             })
         }
@@ -183,7 +185,8 @@ final class TerminalView: NSView {
         super.updateTrackingAreas()
         // Mouse-moved events (for programs that track motion, e.g. tmux, vim with mouse=a).
         trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect],
+        // Entered/exited: the Cmd-hover link underline goes when the mouse leaves.
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
                                        owner: self, userInfo: nil))
     }
 
@@ -247,6 +250,18 @@ final class TerminalView: NSView {
         return (max(0, min(col, g.cols - 1)), max(0, min(row, g.rows - 1)))
     }
 
+    /// Cell under a point in view coordinates, or nil when it's in the padding or outside the grid.
+    func cellIfInGrid(at point: NSPoint) -> (col: Int, row: Int)? {
+        guard let g = geometry, point.y < bounds.maxY - topInset else { return nil }
+        let scale = metalLayer.contentsScale
+        let m = renderer.metrics
+        let px = point.x * scale - CGFloat(g.origin.x)
+        let py = (bounds.height - point.y) * scale - CGFloat(g.origin.y)
+        guard px >= 0, py >= 0 else { return nil }
+        let col = Int(px / CGFloat(m.cellWidth)), row = Int(py / CGFloat(m.cellHeight))
+        return col < g.cols && row < g.rows ? (col, row) : nil
+    }
+
     /// Unclamped row (negative above the grid, ≥ rows below), for drag autoscroll.
     func rawRow(at point: NSPoint) -> Int {
         guard let g = geometry else { return 0 }
@@ -289,6 +304,8 @@ final class TerminalView: NSView {
 
         // Copy changed rows out under the engine's lock, then render without it.
         session?.snapshot(into: &grid)
+        // New output or scrolling can change the text under the mouse.
+        if hoveredLink != nil || Self.wantsLinks(NSEvent.modifierFlags) { updateHoveredLink() }
         let frame = decoratedFrame()
         let focused = window.isKeyWindow
         updateBlinkTimer(needed: frame.cursor.blinking && focused && grid.cursor.visible)
@@ -306,6 +323,7 @@ final class TerminalView: NSView {
         if !focused && frame.cursor.style == .block { frame.cursor.style = .hollowBlock }
         if frame.cursor.blinking && focused && !blinkOn { frame.cursor.visible = false }
         if !markedText.isEmpty { drawMarkedText(into: &frame) }
+        if let hoveredLink { underline(hoveredLink, in: &frame) }
         return frame
     }
 
