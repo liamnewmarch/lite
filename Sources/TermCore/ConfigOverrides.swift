@@ -138,11 +138,14 @@ extension Config {
         case "selection-background": return hex(palette.selectionBackground)
         case "selection-foreground": return palette.selectionForeground.map(hex) ?? .string("")
         case "option-as-meta": return .string(optionAsMeta.rawValue)
+        case "clipboard-access": return .string(clipboardAccess.rawValue)
         case "scrollback-limit": return .integer(Int64(scrollbackLimit))
         case "cursor-style":
             let name = switch cursorStyle { case .bar: "bar"; case .underline: "underline"; default: "block" }
             return .string(name)
         case "cursor-blink": return .boolean(cursorBlink)
+        case "notifications": return .boolean(notifications)
+        case "notify-on-bell": return .boolean(notifyOnBell)
         case "window-padding":
             switch windowPadding {
             case .points(let p)?: return number(p)

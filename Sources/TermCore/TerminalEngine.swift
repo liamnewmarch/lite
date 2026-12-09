@@ -129,6 +129,8 @@ public struct TerminalEngineEvents: Sendable {
     public var reply: @Sendable ([UInt8]) -> Void = { _ in }
     public var title: @Sendable (String) -> Void = { _ in }
     public var bell: @Sendable () -> Void = {}
+    /// A program asked for a desktop notification (OSC 9 or OSC 777).
+    public var notify: @Sendable (TerminalNotification) -> Void = { _ in }
     /// The screen changed without new output, so draw again: synchronized output (DECSET
     /// 2026) ended on its timeout. Output itself is followed by a redraw anyway.
     public var redraw: @Sendable () -> Void = {}

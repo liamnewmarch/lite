@@ -15,6 +15,8 @@ public final class TerminalSession: @unchecked Sendable {
         public var needsDisplay: @MainActor @Sendable () -> Void = {}
         public var title: @MainActor @Sendable (String) -> Void = { _ in }
         public var bell: @MainActor @Sendable () -> Void = {}
+        /// OSC 9 / OSC 777: a program asked for a desktop notification.
+        public var notify: @MainActor @Sendable (TerminalNotification) -> Void = { _ in }
         /// OSC 52: put this text on the clipboard (if allowed).
         public var clipboardCopy: @MainActor @Sendable (String) -> Void = { _ in }
         /// OSC 52 query: the clipboard's text, or nil to refuse (the program gets no reply).
@@ -54,6 +56,7 @@ public final class TerminalSession: @unchecked Sendable {
         events.reply = { bytes in sink.write(bytes) }
         events.title = { title in Task { @MainActor in handlers.title(title) } }
         events.bell = { Task { @MainActor in handlers.bell() } }
+        events.notify = { n in Task { @MainActor in handlers.notify(n) } }
         events.redraw = { Task { @MainActor in handlers.needsDisplay() } }
         events.clipboardCopy = { text in Task { @MainActor in handlers.clipboardCopy(text) } }
         events.clipboardRead = { selection in

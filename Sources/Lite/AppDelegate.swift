@@ -1,5 +1,4 @@
 import AppKit
-import UserNotifications
 import TermCore
 import TOML
 import UniformTypeIdentifiers
@@ -25,6 +24,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return args[(i + 1)...].joined(separator: " ")
     }()
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Before launching finishes, so a notification click that launched Lite is delivered.
+        Notifier.shared.install()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make()
         loadConfig(showErrors: true)
@@ -36,15 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }.first
         if startupCommand == nil { // not for `-e` runs
             updater.checkAtLaunch()
-            requestNotificationPermission()
-        }
-    }
-
-    /// Asks once for permission to post notifications (bells and programs' notifications);
-    /// macOS only shows the prompt the first time and remembers the answer per bundle id.
-    private func requestNotificationPermission() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
-            print("[notifications] authorized: \(granted)\(error.map { " (\($0.localizedDescription))" } ?? "")")
+            Notifier.shared.requestPermission()
         }
     }
 

@@ -129,7 +129,16 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
         var handlers = TerminalSession.Handlers()
         handlers.needsDisplay = { [weak self] in self?.terminalView.setNeedsRender() }
         handlers.title = { [weak self] title in self?.window?.title = title.isEmpty ? shellName : title }
-        handlers.bell = { NSSound.beep() }
+        // Bells and programs' notifications: beep, notify and/or bounce (`NotificationPolicy`).
+        // The settings are read on each event, so reloads and `lite set-option` apply at once.
+        handlers.bell = { [weak self] in
+            guard let self else { return }
+            Notifier.shared.handle(.bell, in: self)
+        }
+        handlers.notify = { [weak self] notification in
+            guard let self else { return }
+            Notifier.shared.handle(.program, notification, in: self)
+        }
         // OSC 52. The setting is read on each request, so reloads and `lite set-option` apply at once.
         handlers.clipboardCopy = { [weak self] text in
             guard let self, config.clipboardAccess != .none else { print("[clipboard] copy refused"); return }
@@ -334,7 +343,13 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
         return false
     }
 
+    /// Selecting this tab (or its window) clears its bell notification.
+    func windowDidBecomeKey(_ notification: Notification) {
+        Notifier.shared.tabDidFocus(tabID)
+    }
+
     func windowWillClose(_ notification: Notification) {
+        Notifier.shared.tabDidClose(tabID)
         session?.terminate()
         onClose?()
         // The window has already left its tab group here, so re-measure every window.

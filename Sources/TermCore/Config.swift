@@ -35,6 +35,10 @@ public struct Config: Sendable, Equatable {
     public var optionAsMeta: OptionAsMeta = .none
     /// `clipboard-access`: OSC 52 copies are allowed, reads only with `.readWrite`.
     public var clipboardAccess: ClipboardAccess = .write
+    /// `notifications`: post macOS notifications for bells (see `notifyOnBell`) and OSC 9/777.
+    public var notifications = true
+    /// `notify-on-bell`: a bell in a tab you're not looking at posts a notification (else it only beeps).
+    public var notifyOnBell = true
     public var scrollbackLimit = 10_000
     public var cursorStyle: CursorState.Style = .block
     public var cursorBlink = false
@@ -174,6 +178,10 @@ public struct Config: Sendable, Equatable {
             case "clipboard-access":
                 if case .string(let s) = value, let a = ClipboardAccess(rawValue: s.lowercased()) { clipboardAccess = a }
                 else { fail("expected 'write', 'read-write' or 'none'") }
+            case "notifications":
+                if let b = bool() { notifications = b }
+            case "notify-on-bell":
+                if let b = bool() { notifyOnBell = b }
             case "scrollback-limit":
                 if let n = integer() {
                     if n >= 0 { scrollbackLimit = n } else { fail("expected a number of lines, 0 or more") }

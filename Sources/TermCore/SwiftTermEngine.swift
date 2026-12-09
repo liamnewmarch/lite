@@ -35,6 +35,11 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
         case (_, false): .steadyBlock
         }
         terminal = Terminal(delegate: delegate, options: options)
+        // OSC 9: SwiftTerm only understands `9;4;…` (progress). Notifications (iTerm2's form,
+        // e.g. Claude Code's "iterm2" channel) come here; registered handlers win over its own.
+        terminal.registerOscHandler(code: 9) { data in
+            if let n = TerminalNotification.osc9(String(decoding: data, as: UTF8.self)) { events.notify(n) }
+        }
     }
 
     public var cols: Int { terminal.terminalLock.withLock { terminal.cols } }
@@ -385,6 +390,10 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
         func send(source: Terminal, data: ArraySlice<UInt8>) { events.reply(Array(data)) }
         func setTerminalTitle(source: Terminal, title: String) { events.title(title) }
         func bell(source: Terminal) { events.bell() }
+        /// OSC 777 `notify;title;body`.
+        func notify(source: Terminal, title: String, body: String) {
+            events.notify(TerminalNotification(title: title, body: body))
+        }
         func synchronizedOutputChanged(source: Terminal, active: Bool) {
             if !active { events.redraw() }
         }

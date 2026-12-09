@@ -45,6 +45,8 @@ set -as terminal-features ',xterm-256color:hyperlinks:strikethrough:sync:usstyle
 
 Lite's defaults already cover the rest (24-bit colour, the clipboard, cursor styles, focus events, titles).
 
+Bells in any tmux window reach Lite with tmux's defaults, so they show notifications (see `notify-on-bell`). Notifications programs send themselves (OSC 9 and OSC 777) only get through tmux if the program wraps them for tmux's passthrough (`set -g allow-passthrough on`), so for Claude Code inside tmux, its terminal bell notifications are the reliable choice.
+
 ## Updates
 
 Lite checks for a new release when it starts. When there is one, Lite › Check for Updates… becomes Download Update…, then Restart to Update. Updates are signed, and Lite only installs ones it can verify.
@@ -80,6 +82,8 @@ The schema ships inside Lite.app, so editors with a TOML language server (such a
 | `cursor-blink` | `true` or `false` | `false` |
 | `option-as-meta` | Option sends ESC+key (for shell and Emacs shortcuts) instead of typing special characters: `'none'`, `'left'`, `'right'` or `'both'` | `'none'` |
 | `clipboard-access` | Lets programs copy to the clipboard with OSC 52 (tmux, or Helix and Neovim over ssh): `'write'`, `'read-write'` (programs can also read it, remote ones too) or `'none'`. For programs inside tmux, add `set -g set-clipboard on` to `tmux.conf` | `'write'` |
+| `notifications` | Show macOS notifications: for bells (see `notify-on-bell`), and when programs send them (OSC 9, OSC 777). `false`: bells only beep | `true` |
+| `notify-on-bell` | A bell in a tab you're not looking at shows a notification, and bounces the Dock icon once if Lite isn't active. `false`: bells only beep | `true` |
 | `scrollback-limit` | Lines of scrollback per tab | `10000` |
 | `window-padding` | Space around the text: points (`12`), or a multiple of `font-size` (`'1em'`) | A few points |
 | `window-width` | New windows' width in columns, 10–1000 | 800 points |
