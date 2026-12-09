@@ -22,9 +22,13 @@ gh release view "$TAG" >/dev/null 2>&1 && fail "release $TAG already exists"
 PUBLIC_KEY=$(swift scripts/release-key.swift public-key)
 grep -qF "\"$PUBLIC_KEY\"" Sources/TermCore/Update.swift || fail "the Keychain's signing key isn't UpdateSignature.publicKey"
 
+# Releases must carry the stable signature, or every update would lose users' privacy permissions.
+scripts/signing-cert.sh check || fail "releases are signed with \"Lite Signing\""
+
 make test
 make clean
 make
+codesign -dvv build/Lite.app 2>&1 | grep -qx 'Authority=Lite Signing' || fail "build/Lite.app isn't signed with \"Lite Signing\""
 (cd build && COPYFILE_DISABLE=1 tar -czf "Lite-$VERSION.tgz" Lite.app)
 swift scripts/release-key.swift sign "$ARCHIVE" >/dev/null
 

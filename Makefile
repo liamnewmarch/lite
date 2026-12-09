@@ -1,6 +1,6 @@
 # Lite build script. No Xcode needed: SwiftPM + Command Line Tools only.
 #
-#   make            release build → build/Lite.app (ad-hoc signed)
+#   make            release build → build/Lite.app (signed: see SIGN_ID)
 #   make run        build if anything changed, then run the bundle's binary in this terminal
 #                   (stdout visible)
 #   make open       build if anything changed, then launch via LaunchServices (like double-clicking)
@@ -16,12 +16,15 @@
 # build/Lite.app is only rebuilt when a file it's made from is newer than it: sources,
 # resources, the package manifest, this Makefile, a submodule checkout, or a different CONFIG.
 #
-# SIGN_ID=-  (default) ad-hoc. Set to a self-signed cert name for a stable identity
-# so macOS privacy (TCC) grants survive rebuilds.
+# SIGN_ID: the code-signing identity. Defaults to the "Lite Signing" certificate when it's in
+# the keychain (scripts/signing-cert.sh create), else `-` (ad hoc). A stable identity keeps
+# macOS privacy permissions (Documents, Full Disk Access, …) across rebuilds and updates; with
+# ad hoc, every build is a new app to macOS. SIGN_ID=- forces ad hoc.
 
 APP_NAME  := Lite
 CONFIG    ?= release
-SIGN_ID   ?= -
+SIGN_ID   ?= $(shell security find-identity -p codesigning 2>/dev/null | grep -qF '"Lite Signing"' && echo 'Lite Signing' || echo -)
+SIGN_KIND := $(if $(filter -,$(SIGN_ID)),ad hoc,$(SIGN_ID))
 BUILD_DIR := build
 APP       := $(BUILD_DIR)/$(APP_NAME).app
 ICON      := Resources/AppIcon.icns
@@ -41,8 +44,9 @@ SUBMODULES := Vendor/SwiftTerm/Package.swift Vendor/swift-toml/Package.swift
 INPUTS := $(shell find Sources Resources Plugins scripts -type f ! -name .DS_Store) \
 	Package.swift Makefile $(wildcard .git/modules/Vendor/SwiftTerm/HEAD .git/modules/Vendor/swift-toml/HEAD)
 APP_STAMP := $(APP)/Contents/_CodeSignature/CodeResources
-# Switching between release and debug rebuilds: the stamp for the other config is removed.
-CONFIG_STAMP := $(BUILD_DIR)/.config-$(CONFIG)
+# Switching between release and debug, or between ad hoc and a certificate, rebuilds: the
+# stamp for the other combination is removed.
+CONFIG_STAMP := $(BUILD_DIR)/.config-$(CONFIG)-$(if $(filter -,$(SIGN_ID)),adhoc,signed)
 
 .PHONY: all app build run open debug test install uninstall release icon clean
 
@@ -75,7 +79,7 @@ $(APP_STAMP): $(INPUTS) $(ICON) $(CONFIG_STAMP) | $(SUBMODULES)
 	"$$BIN_DIR/$(APP_NAME)" config-schema > "$(APP)/Contents/Resources/config.schema.json" && \
 	codesign --force --sign "$(SIGN_ID)" --timestamp=none "$(APP)" && \
 	codesign --verify --strict "$(APP)" && \
-	echo "Built $(APP) ($(CONFIG))" || { rm -rf "$(APP)"; exit 1; }
+	echo "Built $(APP) ($(CONFIG), $(SIGN_KIND))" || { rm -rf "$(APP)"; exit 1; }
 
 run: app
 	"$(APP)/Contents/MacOS/$(APP_NAME)"

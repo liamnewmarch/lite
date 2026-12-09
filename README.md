@@ -16,6 +16,12 @@ make run        # builds and runs it
 make install    # installs to /Applications
 ```
 
+macOS asks for permission when a program in Lite first reads folders like Documents or Downloads. Ad-hoc-signed builds (the default) look like a new app to macOS each time, so it asks again after every build. To make permissions stick, create a signing certificate once; `make` then uses it automatically:
+
+```sh
+scripts/signing-cert.sh create
+```
+
 `make install` also links the `lite` command into `~/.local/bin`: `lite` opens the app, and `lite help` lists commands for scripting it (opening tabs, typing, reading the screen), which needs `control-socket = true` in the config.
 
 ## Links
