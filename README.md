@@ -35,13 +35,16 @@ In tmux, OSC 8 hyperlinks need the `hyperlinks` feature (see [tmux](#tmux)).
 tmux only passes some things through to the terminal when it's told the terminal supports them. For Lite, add this to `tmux.conf`, then detach and reattach:
 
 ```
-set -as terminal-features ',xterm-256color:hyperlinks:strikethrough:sync:usstyle'
+set -as terminal-features ',xterm-256color:hyperlinks:strikethrough:sync:usstyle:extkeys'
+set -g extended-keys on
+set -g extended-keys-format csi-u
 ```
 
 - `hyperlinks`: OSC 8 hyperlinks, which tmux otherwise removes.
 - `strikethrough`: crossed-out text.
 - `sync`: synchronized output, so tmux's redraws appear all at once instead of in pieces.
 - `usstyle`: curly, dotted, dashed and double underlines, and underline colours (Helix and Neovim use them for diagnostics and spelling).
+- `extkeys`, with the two `extended-keys` lines: keys like Shift-Enter and Ctrl-Enter reach programs as themselves instead of as plain Enter (Claude Code uses Shift-Enter for a new line). Use `extended-keys always` if a program doesn't ask tmux for them.
 
 Lite's defaults already cover the rest (24-bit colour, the clipboard, cursor styles, focus events, titles).
 

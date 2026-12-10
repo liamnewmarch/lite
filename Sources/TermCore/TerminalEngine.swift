@@ -114,6 +114,8 @@ public struct TerminalModes: Sendable, Equatable {
     /// Bits: 1 disambiguate, 2 report events, 4 report alternates, 8 report all keys,
     /// 16 report text.
     public var kittyKeyboardFlags = 0
+    /// xterm modifyOtherKeys (`CSI > 4 ; v m`): 0 off, 1 or 2. tmux sets 2 with `extkeys`.
+    public var modifyOtherKeys = 0
     /// DECKPAM: the keypad sends application sequences.
     public var applicationKeypad = false
     /// DECBKM: Backspace sends BS (Ctrl-H) instead of DEL.

@@ -50,6 +50,10 @@ enum KeyTest {
             run("kitty: disambiguate (CSI > 1 u)")
             feed("\u{1B}[<u\u{1B}[>31u")
             run("kitty: all flags (CSI > 31 u)")
+            feed("\u{1B}[<u\u{1B}[>4;2m") // kitty off; what tmux sends with its `extkeys` feature
+            run("modifyOtherKeys 2 (CSI > 4 ; 2 m, tmux extkeys)")
+            feed("\u{1B}[>4;1m")
+            run("modifyOtherKeys 1 (CSI > 4 ; 1 m)")
             session.terminate()
         } catch {
             print("key test failed: \(error)")
@@ -79,6 +83,9 @@ enum KeyTest {
         key("ctrl+c", 8, "\u{3}", "c", .control),
         key("ctrl+k", 40, "\u{B}", "k", .control),
         key("ctrl+l", 37, "\u{C}", "l", .control),
+        key("ctrl+shift+a", 0, "\u{1}", "A", [.control, .shift]),
+        key("ctrl+1", 18, "1", "1", .control),
+        key("shift+space", 49, " ", " ", .shift),
         key("cmd+k", 40, "k", "k", .command),
         key("cmd+l", 37, "l", "l", .command),
         key("cmd+j", 38, "j", "j", .command),        // unbound: nothing (beeps)

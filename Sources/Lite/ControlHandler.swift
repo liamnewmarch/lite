@@ -194,6 +194,7 @@ enum ControlHandler {
                               cursor: .init(row: frame.cursor.row, col: frame.cursor.col, visible: frame.cursor.visible),
                               cols: frame.cols, rows: frame.rows, title: c.window?.title ?? "",
                               alternateScreen: modes.alternateScreen, kittyKeyboardFlags: modes.kittyKeyboardFlags,
-                              scrollOffset: c.session?.engine.viewport.offset ?? 0)
+                              scrollOffset: c.session?.engine.viewport.offset ?? 0,
+                              modifyOtherKeys: modes.modifyOtherKeys)
     }
 }

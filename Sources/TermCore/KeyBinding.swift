@@ -168,6 +168,13 @@ public struct KeyChord: Sendable, Equatable {
 
     /// What pressing this combination sends (Cmd is ignored: it never reaches programs).
     func encoded(modes: TerminalModes) -> [UInt8] {
+        // modifyOtherKeys (tmux's extended keys), when the program asked and kitty isn't on.
+        if modes.modifyOtherKeys > 0, modes.kittyKeyboardFlags == 0, let scalar = modifyOtherKeysScalar,
+           let bytes = KeyEncoder.modifyOtherKeys(scalar: scalar, shift: modifiers.contains(.shift),
+                                                  alt: modifiers.contains(.option),
+                                                  ctrl: modifiers.contains(.control), mode: modes.modifyOtherKeys) {
+            return bytes
+        }
         var mods: KeyEncoder.Modifiers = []
         if modifiers.contains(.shift) { mods.insert(.shift) }
         if modifiers.contains(.control) { mods.insert(.control) }
@@ -181,6 +188,21 @@ public struct KeyChord: Sendable, Equatable {
             if modifiers.contains(.control), let byte = KeyEncoder.controlByte(for: c) { return meta + [byte] }
             let text = modifiers.contains(.shift) ? c.uppercased() : c
             return meta + Array(text.utf8)
+        }
+    }
+
+    /// The code modifyOtherKeys reports for this key (nil for keys with their own encoding,
+    /// like arrows and F-keys).
+    private var modifyOtherKeysScalar: UInt32? {
+        switch key {
+        case .special(.enter): 13
+        case .special(.tab): 9
+        case .special(.backspace): 127
+        case .special(.escape): 27
+        case .special: nil
+        case .character(let c):
+            (modifiers.contains(.shift) ? c.uppercased() : c).unicodeScalars.count == 1
+                ? (modifiers.contains(.shift) ? c.uppercased() : c).unicodeScalars.first!.value : nil
         }
     }
 }

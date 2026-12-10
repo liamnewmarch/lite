@@ -13,10 +13,13 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
 
     // Guarded by terminal.terminalLock:
     private var needsFullSnapshot = true
+    private var modifyOtherKeys = ModifyOtherKeysScanner()
+    private let events: TerminalEngineEvents
 
     public init(cols: Int, rows: Int, scrollback: Int = 10_000,
                 cursorStyle: CursorState.Style = .block, cursorBlink: Bool = false,
                 events: TerminalEngineEvents) {
+        self.events = events
         delegate = Delegate(events: events)
         delegate.cursorStyle = cursorStyle == .hollowBlock ? .block : cursorStyle
         delegate.cursorBlinking = cursorBlink
@@ -47,7 +50,13 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
 
     public func feed(_ bytes: UnsafeRawBufferPointer) {
         let slice = ArraySlice(bytes.bindMemory(to: UInt8.self))
-        terminal.terminalLock.withLock { terminal.feed(buffer: slice) }
+        let reply = terminal.terminalLock.withLock {
+            // modifyOtherKeys first: SwiftTerm ignores it (see ModifyOtherKeysScanner).
+            let reply = modifyOtherKeys.scan(bytes)
+            terminal.feed(buffer: slice)
+            return reply
+        }
+        if !reply.isEmpty { events.reply(reply) }
     }
 
     public func resize(cols: Int, rows: Int) {
@@ -68,6 +77,7 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
             m.mouseDrag = mouse.sendButtonTracking()
             m.mouseMotion = mouse.sendMotionEvent()
             m.kittyKeyboardFlags = terminal.keyboardEnhancementFlags.rawValue
+            m.modifyOtherKeys = modifyOtherKeys.mode
             m.applicationKeypad = terminal.liteApplicationKeypad
             m.backarrowKeyMode = terminal.backarrowKeyMode
             return m

@@ -43,7 +43,53 @@ extension TerminalView: @MainActor NSTextInputClient, @MainActor TerminalKeyboar
             NSSound.beep()
             return
         }
+        if !hasMarkedText(), let bytes = modifyOtherKeysBytes(event, modes: session.modes) {
+            send(bytes)
+            return
+        }
         router.keyDown(event)
+    }
+
+    /// modifyOtherKeys (`CSI > 4 ; v m`, e.g. tmux with its `extkeys` feature): modified keys
+    /// that legacy encoding can't tell apart (Shift-Enter, Ctrl-Enter, Ctrl-Shift-A…) are
+    /// sent as `CSI 27 ; mod ; code ~` (`KeyEncoder.modifyOtherKeys` decides which). Only
+    /// while the program asked for it and the kitty protocol is off (kitty wins). Keys with
+    /// their own modifier encoding (arrows, F-keys…) and Option composing a character stay
+    /// with the router.
+    private func modifyOtherKeysBytes(_ event: NSEvent, modes: TerminalModes) -> [UInt8]? {
+        guard modes.modifyOtherKeys > 0, modes.kittyKeyboardFlags == 0 else { return nil }
+        let flags = event.modifierFlags
+        let scalar: UInt32
+        switch specialKey(event) {
+        case .enter?: scalar = 13
+        case .tab?, .backtab?: scalar = 9
+        case .backspace?: scalar = 127
+        case .escape?: scalar = 27
+        case nil:
+            guard let s = event.characters(byApplyingModifiers: flags.contains(.shift) ? [.shift] : []),
+                  s.unicodeScalars.count == 1, let first = s.unicodeScalars.first else { return nil }
+            scalar = first.value
+        default: return nil // arrows, Home/End, Page Up/Down, F-keys, Insert, Delete
+        }
+        // Option is Alt when it's Meta for this side, or on keys that compose nothing (like the
+        // router's optionAsMetaKeyForFunctionalKeys); otherwise it's composing a character.
+        let functional = scalar <= 32 || scalar == 127
+        let alt = flags.contains(.option) && (functional || optionIsMeta(flags))
+        if flags.contains(.option) && !alt { return nil }
+        return KeyEncoder.modifyOtherKeys(scalar: scalar, shift: flags.contains(.shift), alt: alt,
+                                          ctrl: flags.contains(.control), mode: modes.modifyOtherKeys)
+    }
+
+    /// Whether the Option key that's down acts as Meta (`option-as-meta`, per side; the
+    /// device-dependent bits say which Option key it is).
+    private func optionIsMeta(_ flags: NSEvent.ModifierFlags) -> Bool {
+        let left = flags.rawValue & 0x20 != 0, right = flags.rawValue & 0x40 != 0 // NX_DEVICE[LR]ALTKEYMASK
+        switch optionAsMeta {
+        case .none: return false
+        case .both: return true
+        case .left: return left || !right
+        case .right: return right
+        }
     }
 
     override func keyUp(with event: NSEvent) {

@@ -138,6 +138,8 @@ public enum Control {
         public var kittyKeyboardFlags: Int
         /// Rows scrolled back from the live screen (0 = live).
         public var scrollOffset: Int
+        /// xterm modifyOtherKeys mode the program set (0 = off; tmux sets 2 with `extkeys`).
+        public var modifyOtherKeys: Int?
 
         public struct Cursor: Codable, Sendable, Equatable {
             public var row: Int
@@ -151,7 +153,8 @@ public enum Control {
         }
 
         public init(lines: [String], cursor: Cursor, cols: Int, rows: Int, title: String, alternateScreen: Bool,
-                    kittyKeyboardFlags: Int, scrollOffset: Int) {
+                    kittyKeyboardFlags: Int, scrollOffset: Int, modifyOtherKeys: Int? = nil) {
+            self.modifyOtherKeys = modifyOtherKeys
             self.lines = lines
             self.cursor = cursor
             self.cols = cols
