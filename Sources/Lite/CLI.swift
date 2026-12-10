@@ -173,11 +173,15 @@ enum CLI {
                     settings["command"] = next(a)
                 } else if takesSettings, a.hasPrefix("--"), a.count > 2 {
                     let body = a.dropFirst(2)
+                    let key: String, value: String
                     if let eq = body.firstIndex(of: "=") {
-                        settings[String(body[..<eq])] = String(body[body.index(after: eq)...])
+                        (key, value) = (String(body[..<eq]), String(body[body.index(after: eq)...]))
                     } else {
-                        settings[String(body)] = next(a)
+                        (key, value) = (String(body), next(a))
                     }
+                    // --env NAME=value is repeatable: joined with NUL, split by ConfigOverrides.
+                    if key == "env", let earlier = settings[key] { settings[key] = earlier + "\0" + value }
+                    else { settings[key] = value }
                 } else {
                     positional.append(a)
                 }
@@ -328,6 +332,8 @@ enum CLI {
         \(wrap(live))
           -c is short for --command: a program to run instead of your shell, as a full path then
           arguments, run directly (unlike --exec).
+          --env NAME=value sets an environment variable (repeat it for more; NAME=false removes one),
+          on top of the profile's [env]; ~ and $NAME expand.
 
         Keys use the same names as [keybind] in the config. Errors go to stderr with exit status 1.
         LITE_CONTROL_SOCKET=PATH uses a different socket (and turns it on in an app started with it).

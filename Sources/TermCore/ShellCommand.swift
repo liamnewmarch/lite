@@ -58,6 +58,55 @@ public struct ShellCommand: Sendable {
         return path.flatMap { FileManager.default.fileExists(atPath: $0, isDirectory: &isDir) && isDir.boolValue ? $0 : nil }
     }
 
+    /// `env` (the config's `[env]`) on top of `environment`: `.unset` removes a variable;
+    /// values expand `~` (at the start, or after `:` as in PATH lists) to `home`, and `$NAME`
+    /// / `${NAME}` from `environment` as it was *before* these entries (TOML tables have no
+    /// order, so entries don't see each other; `PATH = '~/bin:$PATH'` extends the real PATH).
+    /// Unknown names expand to nothing, like a shell; `$$` is a `$`, and a `$` not followed by
+    /// a name stays as it is.
+    public static func applying(_ env: [String: Config.EnvValue], to environment: [String: String],
+                                home: String) -> [String: String] {
+        var out = environment
+        for (name, value) in env {
+            switch value {
+            case .unset: out[name] = nil
+            case .set(let raw): out[name] = expand(raw, from: environment, home: home)
+            }
+        }
+        return out
+    }
+
+    static func expand(_ s: String, from env: [String: String], home: String) -> String {
+        let c = Array(s)
+        var out = ""
+        var i = 0
+        func isNameStart(_ ch: Character) -> Bool { ch == "_" || (ch.isASCII && ch.isLetter) }
+        func isName(_ ch: Character) -> Bool { isNameStart(ch) || (ch.isASCII && ch.isNumber) }
+        while i < c.count {
+            let ch = c[i]
+            // ~ at the start of a value or of a :-separated element, alone or before / or :.
+            if ch == "~", i == 0 || c[i - 1] == ":", i + 1 == c.count || c[i + 1] == "/" || c[i + 1] == ":" {
+                out += home; i += 1; continue
+            }
+            guard ch == "$", i + 1 < c.count else { out.append(ch); i += 1; continue }
+            let next = c[i + 1]
+            if next == "$" { out.append("$"); i += 2; continue }
+            if next == "{", let close = c[(i + 2)...].firstIndex(of: "}"), close > i + 2,
+               isNameStart(c[i + 2]), c[(i + 2)..<close].allSatisfy(isName) {
+                out += env[String(c[(i + 2)..<close])] ?? ""
+                i = close + 1; continue
+            }
+            if isNameStart(next) {
+                var j = i + 1
+                while j < c.count && isName(c[j]) { j += 1 }
+                out += env[String(c[(i + 1)..<j])] ?? ""
+                i = j; continue
+            }
+            out.append(ch); i += 1 // a lone $
+        }
+        return out
+    }
+
     /// Environment for a child of the terminal: the inherited environment with
     /// terminal-identity variables replaced.
     public static func terminalEnvironment(base: [String: String], user: UserInfo = .current()) -> [String: String] {

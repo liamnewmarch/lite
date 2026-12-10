@@ -91,6 +91,7 @@ The schema ships inside Lite.app, so editors with a TOML language server (such a
 | `window-maximize` | New windows fill the screen (not full screen mode) | `false` |
 | `inherit-working-directory` | New tabs and windows start in the focused tab's directory instead of your home directory | `false` |
 | `command` | Program to run instead of your login shell: a full path then arguments, as a command line or a list: `['/opt/homebrew/bin/fish', '-l']`. Run directly, not through a shell | Your login shell |
+| `env` | Environment variables for new tabs (see below) | None |
 | `control-socket` | Let the `lite` command control Lite (open tabs, type, read the screen). Typing into a shell runs commands, so it's off by default. Top level only | `false` |
 | `quit-after-last-window-closed` | Quit when the last window closes. Top level only | `false` |
 | `profile` | The profile's name (see below) | `'Default'` |
@@ -107,9 +108,22 @@ Bindings go in a `[keybind]` table, after the top-level settings (everything bel
 
 Shortcuts are modifiers (`cmd`, `ctrl`, `opt`, `shift`) and a key: a character, or `up`, `down`, `left`, `right`, `home`, `end`, `pageup`, `pagedown`, `enter`, `tab`, `escape`, `backspace`, `delete`, `space`, `plus`, `equal` or `f1`–`f12`.
 
+### Environment variables
+
+Variables in an `[env]` table are set for each new tab's program: your login shell, or `command`. Like `[keybind]`, the table goes after the top-level settings.
+
+```toml
+[env]
+EDITOR = 'hx'
+PATH = '~/bin:$PATH'   # ~ and $NAME / ${NAME} expand; $$ is a literal $
+NODE_ENV = false       # remove a variable
+```
+
+`$NAME` reads the environment Lite gives tabs, before any `[env]` entries, so `PATH = '~/bin:$PATH'` adds to the usual `PATH`. Your login shell's profile runs afterwards and may change them again. Inside tmux, a pane gets the tmux server's environment, so restart tmux to pick up changes. `lite new-tab --env NAME=value` (repeatable) adds more for one tab.
+
 ### Profiles
 
-The top-level settings are the default profile. Each `[[profiles]]` table adds another, which starts from the default and changes only what it sets (`palette` and `keybind` change entry by entry). Open them from Shell › New Tab with Profile or New Window with Profile, or with `lite new-tab --profile Work`.
+The top-level settings are the default profile. Each `[[profiles]]` table adds another, which starts from the default and changes only what it sets (`palette`, `keybind` and `env` change entry by entry). Open them from Shell › New Tab with Profile or New Window with Profile, or with `lite new-tab --profile Work`.
 
 ```toml
 profile = 'Personal'  # names the default profile

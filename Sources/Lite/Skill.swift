@@ -48,6 +48,7 @@ enum Skill {
     | Open a tab beside another | `lite new-tab -t "$id" --exec 'tail -f log'` |
     | Use one of the person's profiles | `lite new-window -p Work` (`lite list` shows each tab's) |
     | Open with different settings | `lite new-window --font-size 18 --background '#101010'` |
+    | Open with environment variables | `lite new-tab --env NODE_ENV=test --env DEBUG=1` |
     | Change an open tab's settings | `lite set-option -t "$id" --font-size 18` |
     | See a tab's settings | `lite get-option -t "$id" font-size background` |
     | Type text | `lite send-text -t "$id" 'echo hello'` then `lite send-keys -t "$id" enter` |

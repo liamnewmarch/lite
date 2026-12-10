@@ -62,6 +62,16 @@ public struct Config: Sendable, Equatable {
     public var controlSocket = false
     /// `[keybind]` entries; a profile's come after the default's (a later binding for the same shortcut wins).
     public var keyBindings: [KeyBinding] = []
+    /// `[env]`: environment variables for the tab's program, as written (expanded when the
+    /// tab starts: `ShellCommand.applying`). A profile's entries add to or replace the default's.
+    public var env: [String: EnvValue] = [:]
+
+    /// An `[env]` entry: a value (`'text'`, or a number written as text), or `false` to
+    /// remove the variable.
+    public enum EnvValue: Sendable, Equatable {
+        case set(String)
+        case unset
+    }
 
     /// `windowPadding` in points, or nil for the default.
     public var windowPaddingPoints: Double? { windowPadding?.points(fontSize: fontSize) }
@@ -244,6 +254,26 @@ public struct Config: Sendable, Equatable {
                     } else { fail("expected a multiple of font-size from 0em to 10em, e.g. '1em'") }
                 default:
                     fail("expected points (e.g. 12) or a multiple of font-size (e.g. '1em')")
+                }
+            case "env":
+                // [env] NAME = 'value' (a number is its text; false removes the variable)
+                guard case .table(let entries) = value else {
+                    fail("expected a table, e.g. [env] then EDITOR = 'hx'"); continue
+                }
+                for name in entries.keys.sorted() {
+                    guard name.wholeMatch(of: #/[A-Za-z_][A-Za-z0-9_]*/#) != nil else {
+                        fail("\"\(name)\" isn't a valid variable name (letters, digits and _, not starting with a digit)"); continue
+                    }
+                    let text: String
+                    switch entries[name]! {
+                    case .string(let s): text = s
+                    case .integer(let n): text = String(n)
+                    case .float(let d): text = d == d.rounded() && abs(d) < 1e15 ? String(Int64(d)) : String(d)
+                    case .boolean(false): env[name] = .unset; continue
+                    default: fail("\"\(name)\": expected text, or false to remove it"); continue
+                    }
+                    guard !text.contains("\0") else { fail("\"\(name)\": can't contain a NUL character"); continue }
+                    env[name] = .set(text)
                 }
             case "keybind":
                 // [keybind] 'cmd+k' = 'key:ctrl+k' (a profile's table adds to or overrides the default's)

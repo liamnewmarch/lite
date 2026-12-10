@@ -47,7 +47,7 @@ enum Snapshot {
             if let command = value("--run") {
                 let wait = value("--wait").flatMap(Double.init) ?? 10
                 let scroll = value("--scroll").flatMap(Int.init) ?? 0
-                grid = try runCommand(command, cols: cols, rows: rows, wait: wait, scroll: scroll)
+                grid = try runCommand(command, cols: cols, rows: rows, wait: wait, scroll: scroll, env: config.env)
             } else {
                 grid = DemoGrid.make(cols: cols, rows: rows)
             }
@@ -87,8 +87,11 @@ enum Snapshot {
         }
     }
 
-    private static func runCommand(_ command: String, cols: Int, rows: Int, wait: Double, scroll: Int) throws -> GridSnapshot {
-        let env = ShellCommand.terminalEnvironment(base: ProcessInfo.processInfo.environment)
+    private static func runCommand(_ command: String, cols: Int, rows: Int, wait: Double, scroll: Int,
+                                   env extra: [String: Config.EnvValue] = [:]) throws -> GridSnapshot {
+        // Like a tab: the terminal environment plus the config's [env].
+        let env = ShellCommand.applying(extra, to: ShellCommand.terminalEnvironment(base: ProcessInfo.processInfo.environment),
+                                        home: NSHomeDirectory())
         let shell = ShellCommand(path: "/bin/sh", arguments: ["/bin/sh", "-c", command], environment: env,
                                  workingDirectory: FileManager.default.currentDirectoryPath)
         nonisolated(unsafe) var exited: Int32?

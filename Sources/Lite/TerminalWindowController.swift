@@ -119,11 +119,14 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
         guard session == nil, let window else { return }
         window.layoutIfNeeded()
         let g = terminalView.computeGeometry()
-        let shell: ShellCommand = if command == nil, let argv = config.command {
+        var shell: ShellCommand = if command == nil, let argv = config.command {
             .program(argv, directory: directory)
         } else {
             .loginShell(directory: directory, command: command)
         }
+        // `[env]` and `--env`, on top of the terminal environment (they can override it).
+        shell.environment = ShellCommand.applying(config.env, to: shell.environment,
+                                                  home: shell.environment["HOME"] ?? NSHomeDirectory())
         let shellName = title ?? command ?? (shell.path as NSString).lastPathComponent
 
         var handlers = TerminalSession.Handlers()

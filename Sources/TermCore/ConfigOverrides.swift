@@ -56,6 +56,19 @@ public enum ConfigOverrides {
                 errors.append("--\(key): \(whyNot(setting, use))")
                 continue
             }
+            if key == "env" {
+                // --env NAME=value, repeatable: the CLI joins them with NUL (which no
+                // environment value can contain).
+                var entries: [String: TOMLValue] = [:]
+                for item in raw[key]!.split(separator: "\0", omittingEmptySubsequences: true) {
+                    guard let eq = item.firstIndex(of: "="), eq != item.startIndex else {
+                        errors.append("--env: expected NAME=value, got \"\(item)\""); continue
+                    }
+                    entries[String(item[..<eq])] = value(fromCommandLine: String(item[item.index(after: eq)...]))
+                }
+                table[key] = .table(entries)
+                continue
+            }
             table[key] = value(fromCommandLine: raw[key]!)
         }
         // Validate the values the way the config does, on a throwaway profile.
@@ -117,6 +130,7 @@ public enum ConfigOverrides {
         case .float(let d): d == d.rounded() && abs(d) < 1e15 ? String(Int(d)) : String(d)
         case .boolean(let b): String(b)
         case .array(let items): "[" + items.map(render).joined(separator: ", ") + "]"
+        case .table(let t): t.isEmpty ? "{}" : "{ " + t.keys.sorted().map { "\($0) = \(render(t[$0]!))" }.joined(separator: ", ") + " }"
         default: "\(v)"
         }
     }
@@ -157,6 +171,11 @@ extension Config {
         case "window-maximize", "window-maximise": return .boolean(windowMaximize)
         case "inherit-working-directory": return .boolean(inheritWorkingDirectory)
         case "command": return command.map { .array($0.map(TOMLValue.string)) }
+        case "env":
+            guard !env.isEmpty else { return nil }
+            return .table(env.mapValues { v in
+                switch v { case .set(let s): .string(s); case .unset: .boolean(false) }
+            })
         default: return nil
         }
     }
