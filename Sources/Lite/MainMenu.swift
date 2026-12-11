@@ -124,7 +124,9 @@ enum MainMenu {
         menu.addItem(item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control],
                           command: .toggleFullScreen))
         menu.addItem(.separator())
-        menu.addItem(item("Toggle Debug Overlay", #selector(TerminalView.toggleDebugOverlay(_:)), "d", [.command, .option]))
+        // Not Cmd-Opt-D: that's macOS's Dock show/hide shortcut, which never reaches apps.
+        menu.addItem(item("Toggle Debug Overlay", #selector(TerminalView.toggleDebugOverlay(_:)), "d",
+                          [.command, .option, .shift], command: .toggleDebugOverlay))
         return menu
     }
 

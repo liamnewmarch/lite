@@ -128,6 +128,7 @@ Actions without `key:` or `text:` are commands:
 | `clear` | Clear the scrollback and the screen, keeping the current line (Edit › Clear, Cmd-K) |
 | `open-settings`, `reload-config` | Open the config, or reload it |
 | `toggle-full-screen` | Enter or leave full screen |
+| `toggle-debug-overlay` | Show or hide frame timings (View › Toggle Debug Overlay, Shift-Opt-Cmd-D) |
 | `quit` | Quit Lite |
 
 The menus show the default profile's bindings: a command's menu item shows its new shortcut, and a menu item whose shortcut you've bound to something else shows none.
