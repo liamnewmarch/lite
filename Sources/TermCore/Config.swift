@@ -390,9 +390,13 @@ public struct ConfigFile: Sendable, Equatable {
         let profileTables = top.removeValue(forKey: "profiles")
         file.defaultProfile.apply(top, context: "", isProfile: false, diagnostics: &diagnostics)
 
-        guard let profileTables else { return (file, diagnostics) }
+        guard let profileTables else {
+            file.checkCommandProfiles(&diagnostics)
+            return (file, diagnostics)
+        }
         guard case .array(let entries) = profileTables else {
             diagnostics.append(.init(line: 0, message: "`profiles`: expected [[profiles]] tables"))
+            file.checkCommandProfiles(&diagnostics)
             return (file, diagnostics)
         }
         var names: Set<String> = [file.defaultProfile.profileName]
@@ -415,6 +419,39 @@ public struct ConfigFile: Sendable, Equatable {
             profile.apply(table, context: "[[profiles]] \"\(name)\": ", isProfile: true, diagnostics: &diagnostics)
             file.profiles.append(profile)
         }
+        file.checkCommandProfiles(&diagnostics)
         return (file, diagnostics)
+    }
+
+    /// `new-tab:<profile>` / `new-window:<profile>` bindings must name a profile (checked once
+    /// they're all read): unknown names are reported and the binding skipped; the default
+    /// profile's name becomes nil (the same as the bare command). Profiles start with the
+    /// default's bindings, so each problem is reported once, where it was written.
+    mutating func checkCommandProfiles(_ diagnostics: inout [Config.Diagnostic]) {
+        let names = Set(allProfiles.map(\.profileName))
+        let defaultName = defaultProfile.profileName
+        let inherited = defaultProfile.keyBindings
+        func check(_ config: inout Config, context: String, inherited: [KeyBinding]) {
+            config.keyBindings = config.keyBindings.compactMap { binding in
+                guard case .command(let command) = binding.action else { return binding }
+                let profile: String?, make: (String?) -> LiteCommand
+                switch command {
+                case .newTab(let p): (profile, make) = (p, { .newTab(profile: $0) })
+                case .newWindow(let p): (profile, make) = (p, { .newWindow(profile: $0) })
+                default: return binding
+                }
+                guard let profile else { return binding }
+                if profile == defaultName { return KeyBinding(trigger: binding.trigger, action: .command(make(nil))) }
+                if names.contains(profile) { return binding }
+                if !inherited.contains(binding) {
+                    diagnostics.append(.init(line: 0, message: "\(context)`keybind`: \"\(command.name)\": there's no profile named \"\(profile)\" (skipped)"))
+                }
+                return nil
+            }
+        }
+        check(&defaultProfile, context: "", inherited: [])
+        for i in profiles.indices {
+            check(&profiles[i], context: "[[profiles]] \"\(profiles[i].profileName)\": ", inherited: inherited)
+        }
     }
 }

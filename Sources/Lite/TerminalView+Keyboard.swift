@@ -32,7 +32,7 @@ extension TerminalView: @MainActor NSTextInputClient, @MainActor TerminalKeyboar
     override func keyDown(with event: NSEvent) {
         guard let session else { return }
         if !hasMarkedText(), let binding = keyBinding(for: event) {
-            send(bytes(for: binding, session: session))
+            perform(binding, session: session)
             return
         }
         // A Cmd shortcut only gets here when no binding or menu item took it, e.g. an
@@ -110,10 +110,19 @@ extension TerminalView: @MainActor NSTextInputClient, @MainActor TerminalKeyboar
             return super.performKeyEquivalent(with: event)
         }
         if let binding = keyBinding(for: event) {
-            send(bytes(for: binding, session: session))
+            perform(binding, session: session)
             return true
         }
         return router.performKeyEquivalent(event) || super.performKeyEquivalent(with: event)
+    }
+
+    /// Runs a binding: a command (`new-tab:Work`), or input for the program.
+    private func perform(_ binding: KeyBinding, session: TerminalSession) {
+        if case .command(let command) = binding.action {
+            CommandPerformer.perform(command, in: self)
+        } else {
+            send(bytes(for: binding, session: session))
+        }
     }
 
     /// A binding's bytes. `key:` actions are encoded as that key press would be: with the

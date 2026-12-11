@@ -44,6 +44,13 @@ public enum ConfigSchema {
                 schema: color.merging(["default": .string(d)]) { $1 }, example: .string(d), override: .tab(live: true))
     }
 
+    /// A `[keybind]` action: `key:`/`text:` input, or a command (`LiteCommand`, lowercase).
+    static let keybindPattern: String = {
+        let simple = LiteCommand.all.filter { if case .newTab = $0 { false } else if case .newWindow = $0 { false } else { true } }
+            .map(\.baseName)
+        return "^((key|text):|(new-window|new-tab)(:.+)?$|select-tab:[1-8]$|(" + simple.joined(separator: "|") + ")$)"
+    }()
+
     public static let settings: [Setting] = [
         Setting(key: "profile", description: "The profile's name, shown in Shell > New Tab/Window with Profile. At the top level it names the default profile (\"Default\" otherwise); each [[profiles]] entry needs one.",
                 schema: ["type": "string", "minLength": 1], example: .string("Work")),
@@ -98,8 +105,8 @@ public enum ConfigSchema {
                          "additionalProperties": ["anyOf": [["type": "string"], ["type": "number"], ["const": false]]]],
                 example: .table(["EDITOR": .string("hx"), "PATH": .string("~/bin:$PATH"), "NODE_ENV": .boolean(false)]),
                 override: .tab(live: false)),
-        Setting(key: "keybind", description: "Key bindings: 'shortcut' = 'action'. Shortcuts are modifiers (cmd, ctrl, opt, shift) and a key, e.g. 'cmd+k'. Actions: 'key:ctrl+k' sends a key combination; 'text:…' sends text (\\e, \\xNN, \\n, \\r, \\t escapes). Bindings beat menu shortcuts. In a profile, entries add to or override the default's.",
-                schema: ["type": "object", "additionalProperties": ["type": "string", "pattern": "^(key|text):"]],
+        Setting(key: "keybind", description: "Key bindings: 'shortcut' = 'action'. Shortcuts are modifiers (cmd, ctrl, opt, shift) and a key, e.g. 'cmd+k'. Actions: 'key:ctrl+k' sends a key combination; 'text:…' sends text (\\e, \\xNN, \\n, \\r, \\t escapes). Anything else is a command: new-tab, new-tab:<profile>, new-window[:<profile>], close-tab, close-window, previous-tab, next-tab, select-tab:<1-8>, last-tab, increase-font-size, decrease-font-size, reset-font-size, copy, paste, select-all, clear, open-settings, reload-config, toggle-full-screen, quit. Bindings beat menu shortcuts. In a profile, entries add to or override the default's.",
+                schema: ["type": "object", "additionalProperties": ["type": "string", "pattern": .string(keybindPattern)]],
                 example: .table(["cmd+k": .string("key:ctrl+k")])),
         Setting(key: "control-socket", description: "Let the `lite` command (and agents using it) control Lite: open tabs, type into them, read the screen. Typing into a shell runs commands, so it's off by default. Top level only.",
                 schema: ["type": "boolean", "default": false], example: .boolean(false), appWide: true),

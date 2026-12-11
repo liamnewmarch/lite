@@ -307,9 +307,12 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
     }
 
     /// Cmd-1…8 select that tab; Cmd-9 the last one (menu item tags 1…9).
-    @objc func selectTabByNumber(_ sender: NSMenuItem) {
+    @objc func selectTabByNumber(_ sender: NSMenuItem) { selectTab(number: sender.tag) }
+
+    /// Tab `number` (1-based) in this window; 9 = the last one.
+    func selectTab(number: Int) {
         guard let tabs = window?.tabbedWindows ?? window.map({ [$0] }), !tabs.isEmpty else { return }
-        let index = sender.tag == 9 ? tabs.count - 1 : sender.tag - 1
+        let index = number == 9 ? tabs.count - 1 : number - 1
         guard tabs.indices.contains(index) else { return }
         tabs[index].makeKeyAndOrderFront(nil)
     }

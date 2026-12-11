@@ -128,7 +128,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Shell > New Tab with Profile > : a tab in the key window, or a new window.
     @objc func newTabWithProfile(_ sender: NSMenuItem) {
-        let profile = sender.representedObject as? String
+        newTab(profile: sender.representedObject as? String)
+    }
+
+    /// A tab with `profile` (nil = default) in the key window, or a new window.
+    func newTab(profile: String?) {
         if let key = keyController {
             key.addTab(directory: inheritedDirectory(for: configFile.profile(named: profile)), profile: profile)
         } else {
@@ -151,6 +155,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let entry = NSMenuItem(title: profile.profileName, action: action, keyEquivalent: "")
                 entry.target = self
                 entry.representedObject = i == 0 ? nil : profile.profileName
+                if i > 0 { // the default's entry is New Tab / New Window's twin
+                    let name = profile.profileName
+                    entry.identifier = MainMenu.commandID(item.identifier == MainMenu.newTabWithProfileID
+                                                          ? .newTab(profile: name) : .newWindow(profile: name))
+                }
                 submenu.addItem(entry)
                 if i == 0 && configFile.profiles.count > 0 { submenu.addItem(.separator()) }
             }
@@ -204,6 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if changed { controllers.forEach { $0.apply(loaded.profile(named: $0.profileName)) } }
         updateControlServer()
         updateProfileMenus()
+        MainMenu.applyBindings(config.keyBindings)
         for d in diagnostics { print("[config] \(Config.fileURL.path): \(d)") }
         if showErrors && !diagnostics.isEmpty { presentConfigErrors(diagnostics) }
     }

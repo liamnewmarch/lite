@@ -52,6 +52,10 @@ public protocol TerminalEngine: AnyObject, Sendable {
     /// on (Cmd is ignored); nil when it's off, so callers fall back to legacy encoding.
     /// For `keybind` `key:` actions, which must match real key presses.
     func kittyEncodedKey(_ chord: KeyChord) -> [UInt8]?
+
+    /// Clears the scrollback and the screen, keeping the cursor's line (moved to the top).
+    /// False on the alternate screen, where nothing changes.
+    func clearScrollbackAndScreen() -> Bool
 }
 
 /// A cell position. `row` is *absolute* (scroll-invariant): it identifies the same

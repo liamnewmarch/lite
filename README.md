@@ -107,11 +107,30 @@ Bindings go in a `[keybind]` table, after the top-level settings (everything bel
 
 ```toml
 [keybind]
-'cmd+k' = 'key:ctrl+k'      # send a key combination
-'shift+enter' = 'text:\e\r'  # send text, with \e, \xNN, \n, \r and \t escapes
+'cmd+k' = 'key:ctrl+k'          # send a key combination
+'shift+enter' = 'text:\e\r'      # send text, with \e, \xNN, \n, \r and \t escapes
+'cmd+shift+t' = 'new-tab:Work'  # run a command: here, a new tab with the Work profile
 ```
 
 Shortcuts are modifiers (`cmd`, `ctrl`, `opt`, `shift`) and a key: a character, or `up`, `down`, `left`, `right`, `home`, `end`, `pageup`, `pagedown`, `enter`, `tab`, `escape`, `backspace`, `delete`, `space`, `plus`, `equal` or `f1`–`f12`.
+
+Actions without `key:` or `text:` are commands:
+
+| Command | Does |
+|---|---|
+| `new-window`, `new-window:<profile>` | Open a window, with the default or the named profile |
+| `new-tab`, `new-tab:<profile>` | Open a tab, with the default or the named profile |
+| `close-tab`, `close-window` | Close the tab, or every tab in the window |
+| `previous-tab`, `next-tab` | Show the previous or next tab |
+| `select-tab:<1–8>`, `last-tab` | Show that tab |
+| `increase-font-size`, `decrease-font-size`, `reset-font-size` | Change this tab's font size |
+| `copy`, `paste`, `select-all` | As in the Edit menu |
+| `clear` | Clear the scrollback and the screen, keeping the current line (Edit › Clear, Cmd-K) |
+| `open-settings`, `reload-config` | Open the config, or reload it |
+| `toggle-full-screen` | Enter or leave full screen |
+| `quit` | Quit Lite |
+
+The menus show the default profile's bindings: a command's menu item shows its new shortcut, and a menu item whose shortcut you've bound to something else shows none.
 
 ### Environment variables
 

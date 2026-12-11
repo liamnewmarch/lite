@@ -278,6 +278,14 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
 
     // MARK: - Keys
 
+    public func clearScrollbackAndScreen() -> Bool {
+        terminal.terminalLock.withLock {
+            guard terminal.liteClearToCursorLine() else { return false }
+            needsFullSnapshot = true
+            return true
+        }
+    }
+
     public func kittyEncodedKey(_ chord: KeyChord) -> [UInt8]? {
         let key: LiteKittyKey
         switch chord.key {

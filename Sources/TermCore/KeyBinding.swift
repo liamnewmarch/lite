@@ -1,8 +1,8 @@
 /// User key bindings (`keybind = <trigger> = <action>` in the config): a shortcut that
 /// sends something to the program instead of its usual meaning, e.g. Cmd-K → Ctrl-K.
 ///
-/// Actions are prefixed: `key:ctrl+k` sends a key combination, `text:…` literal text.
-/// Bare words are reserved for named actions (none yet).
+/// Actions: `key:ctrl+k` sends a key combination, `text:…` literal text, and anything
+/// else is one of Lite's commands (`new-tab:Work`, `clear`; see `LiteCommand`).
 ///
 /// Triggers and key actions are written like `cmd+shift+k`: modifiers (`cmd`, `ctrl`,
 /// `opt`, `shift`, with long forms) then one key, either a character or a name
@@ -16,6 +16,8 @@ public struct KeyBinding: Sendable, Equatable {
         case keys(KeyChord)
         /// `text:` — send these characters as they are (`text:` with \e, \xNN, \n, \r, \t, \\ escapes).
         case text(String)
+        /// One of Lite's own commands (`new-tab:Work`); sends nothing to the program.
+        case command(LiteCommand)
     }
 
     public init(trigger: KeyChord, action: Action) {
@@ -28,6 +30,7 @@ public struct KeyBinding: Sendable, Equatable {
         switch action {
         case .text(let s): return Array(s.utf8)
         case .keys(let chord): return chord.encoded(modes: modes)
+        case .command: return []
         }
     }
 
@@ -52,11 +55,12 @@ public struct KeyBinding: Sendable, Equatable {
             }
             return .success(KeyBinding(trigger: trigger, action: .text(text)))
         }
-        // Every action has a prefix, so bare words stay free for named actions later
-        // (e.g. `new_tab`).
+        // Without key: or text:, it's a command.
         guard actionText.lowercased().hasPrefix("key:") else {
-            let hint = KeyChord(actionText) != nil ? "; did you mean key:\(actionText)?" : ""
-            return .failure(.init("unrecognised action \"\(actionText)\" (use key:… or text:…\(hint))"))
+            if KeyChord(actionText) != nil, !actionText.contains(":"), case .failure = LiteCommand.parse(actionText) {
+                return .failure(.init("unrecognised action \"\(actionText)\"; did you mean key:\(actionText)?"))
+            }
+            return LiteCommand.parse(actionText).map { KeyBinding(trigger: trigger, action: .command($0)) }
         }
         let chordText = actionText.dropFirst(4).trimmingCharacters(in: .whitespaces)
         guard let chord = KeyChord(chordText) else {
@@ -164,6 +168,36 @@ public struct KeyChord: Sendable, Equatable {
             }
             return name.count == 1 ? .character(name) : nil
         }
+    }
+
+    /// This chord as a menu item's key equivalent: the character AppKit expects (function
+    /// keys as their `NSEvent` function-key characters) and its modifiers.
+    public var menuKeyEquivalent: (key: String, modifiers: Modifiers) {
+        let key: String
+        switch self.key {
+        case .character(let c): key = c
+        case .special(let k):
+            func f(_ code: Int) -> String { String(UnicodeScalar(UInt32(code))!) }
+            switch k {
+            case .up: key = f(0xF700)
+            case .down: key = f(0xF701)
+            case .left: key = f(0xF702)
+            case .right: key = f(0xF703)
+            case .function(let n): key = f(0xF703 + n) // F1 = 0xF704
+            case .insert: key = f(0xF727)
+            case .forwardDelete: key = f(0xF728)
+            case .home: key = f(0xF729)
+            case .end: key = f(0xF72B)
+            case .pageUp: key = f(0xF72C)
+            case .pageDown: key = f(0xF72D)
+            case .enter: key = "\r"
+            case .tab, .backtab: key = "\t"
+            case .escape: key = "\u{1B}"
+            case .backspace: key = "\u{8}"
+            case .text(let t): key = t
+            }
+        }
+        return (key, modifiers)
     }
 
     /// What pressing this combination sends (Cmd is ignored: it never reaches programs).

@@ -89,3 +89,28 @@ extension Terminal {
         return encoder.encode(event)
     }
 }
+
+extension Terminal {
+    /// Lite's Clear command (like Terminal.app's Cmd-K): scrolls the screen up so the cursor's
+    /// line is at the top (the lines above go into scrollback), then discards the scrollback.
+    /// The program isn't told; the shell's prompt line stays where the cursor is. Only on the
+    /// normal screen: returns false on the alternate one (full-screen programs own it).
+    public func liteClearToCursorLine() -> Bool {
+        guard !isCurrentBufferAlternate else { return false }
+        let b = buffer
+        liteScrollViewport(toOffset: 0)
+        // Scroll the whole screen, whatever region or margins the program set.
+        let (top, bottom, margins) = (b.scrollTop, b.scrollBottom, marginMode)
+        b.scrollTop = 0
+        b.scrollBottom = rows - 1
+        marginMode = false
+        for _ in 0..<b.y { scroll() }
+        b.scrollTop = top
+        b.scrollBottom = bottom
+        marginMode = margins
+        b.y = 0
+        clearScrollback()
+        refresh(startRow: 0, endRow: rows - 1)
+        return true
+    }
+}
