@@ -105,6 +105,27 @@ private func path(_ line: String, at needle: String) -> (path: String, line: Int
         #expect(web?.end == GridPoint(row: 102, col: 7))
         #expect(link(at: "error") == nil)
     }
+
+    @Test func relativePathsOnlyWhereTheDirectoryIsKnown() {
+        #expect(LinkDetector.resolvesRelativePaths(whileRunning: nil))      // the shell
+        #expect(LinkDetector.resolvesRelativePaths(whileRunning: "vim"))
+        #expect(LinkDetector.resolvesRelativePaths(whileRunning: "make"))
+        for p in ["tmux", "screen", "ssh", "mosh-client", "zellij"] {
+            #expect(!LinkDetector.resolvesRelativePaths(whileRunning: p))
+        }
+        // With no directory, relative paths aren't links but absolute and ~/ ones are.
+        let line = "src/a.swift:3 /abs/b.swift ~/c.txt"
+        let c = cells(line)
+        let points = c.indices.map { GridPoint(row: 0, col: $0) }
+        func link(at needle: String) -> TerminalLink? {
+            let i = line.distance(from: line.startIndex, to: line.range(of: needle)!.lowerBound)
+            return LinkCandidate.text(cells: c, points: points, index: i)
+                .link(cwd: { nil }, home: "/h", fileExists: { _ in true })
+        }
+        #expect(link(at: "src") == nil)
+        #expect(link(at: "abs")?.target == .file(path: "/abs/b.swift", line: nil, column: nil))
+        #expect(link(at: "c.txt")?.target == .file(path: "/h/c.txt", line: nil, column: nil))
+    }
 }
 
 @Suite struct EditorCommandTests {

@@ -194,6 +194,22 @@ public enum LinkDetector {
         else { return nil }
         return (absolute as NSString).standardizingPath
     }
+
+    /// Programs whose output comes from somewhere with its own working directory: a
+    /// multiplexer (its panes have their own, and Lite only sees the client's) or a remote
+    /// session (paths are on another machine). With one in front, relative paths could only
+    /// resolve against the wrong directory, so they aren't links; absolute and `~/` ones still are.
+    static let elsewherePrograms: Set<String> = [
+        "tmux", "screen", "zellij", "abduco", "dtach",
+        "ssh", "autossh", "mosh", "mosh-client", "et", "telnet",
+    ]
+
+    /// Whether relative paths should resolve against the foreground process's directory
+    /// while `program` (`TerminalSession.runningProgram`; nil = the shell) is in front.
+    public static func resolvesRelativePaths(whileRunning program: String?) -> Bool {
+        guard let program else { return true }
+        return !elsewherePrograms.contains(program.lowercased())
+    }
 }
 
 /// The shell command that opens a file in `$EDITOR`, for a login shell (see

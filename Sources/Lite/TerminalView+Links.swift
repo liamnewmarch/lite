@@ -20,8 +20,12 @@ extension TerminalView {
         guard let session, let c = cellIfInGrid(at: convert(windowPoint, from: nil)) else { return nil }
         let point = GridPoint(row: session.engine.viewport.topRow + c.row, col: c.col)
         guard let candidate = session.engine.linkCandidate(at: point) else { return nil }
-        // The tab's directory (its foreground process's) only when a relative path needs it.
-        return candidate.link(cwd: { session.currentDirectory },
+        // The tab's directory (its foreground process's) only when a relative path needs it,
+        // and not when tmux, ssh… is in front: their text comes from another directory.
+        return candidate.link(cwd: {
+                                  LinkDetector.resolvesRelativePaths(whileRunning: session.runningProgram)
+                                      ? session.currentDirectory : nil
+                              },
                               fileExists: { FileManager.default.fileExists(atPath: $0) })
     }
 

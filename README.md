@@ -28,6 +28,8 @@ scripts/signing-cert.sh create
 
 Hold Cmd to underline the link under the mouse, and Cmd-click to open it. Lite finds URLs in the text and the hyperlinks programs mark with OSC 8 (`ls --hyperlink`, `delta`, compilers), and opens them with macOS. It also finds file paths, like `Sources/Lite/AppDelegate.swift:239` in compiler or `grep -n` output: they open in `$EDITOR` in a new tab, at that line, and folders open in Finder. Cmd-click works even when a program like tmux or vim has the mouse.
 
+Relative paths are found from the current directory. Inside tmux, screen, ssh or mosh, Lite can't know which directory the text came from, so only absolute and `~/` paths are links there.
+
 In tmux, OSC 8 hyperlinks need the `hyperlinks` feature (see [tmux](#tmux)).
 
 ## tmux
