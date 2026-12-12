@@ -168,12 +168,18 @@ public final class PTYProcess: @unchecked Sendable {
 
 /// A NULL-terminated `char *[]` that frees itself.
 private final class CStringArray {
-    let storage: [UnsafeMutablePointer<CChar>?]
-    init(_ strings: [String]) { storage = strings.map { strdup($0) } + [nil] }
-    var pointer: UnsafePointer<UnsafeMutablePointer<CChar>?> {
-        storage.withUnsafeBufferPointer { $0.baseAddress! }
+    private let storage: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>
+    private let count: Int
+    init(_ strings: [String]) {
+        count = strings.count + 1
+        storage = .allocate(capacity: count)
+        storage.initialize(from: strings.map { strdup($0) } + [nil], count: count)
     }
-    deinit { storage.forEach { free($0) } }
+    var pointer: UnsafePointer<UnsafeMutablePointer<CChar>?> { UnsafePointer(storage) }
+    deinit {
+        for i in 0..<count { free(storage[i]) }
+        storage.deallocate()
+    }
 }
 
 private func withOptionalCString<R>(_ s: String?, _ body: (UnsafePointer<CChar>?) -> R) -> R {

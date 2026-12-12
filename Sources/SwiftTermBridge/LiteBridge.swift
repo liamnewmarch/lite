@@ -31,7 +31,7 @@ extension Terminal {
         let target = maxOffset - clamped
         if target != b.yDisp {
             setViewYDisp(target)
-            refresh(startRow: 0, endRow: rows)
+            refresh(startRow: 0, endRow: rows - 1) // inclusive
         }
     }
 }
