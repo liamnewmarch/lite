@@ -1,4 +1,4 @@
-/// User key bindings (`keybind = <trigger> = <action>` in the config): a shortcut that
+/// User key bindings (`[keybind]` entries in the config): a shortcut that
 /// sends something to the program instead of its usual meaning, e.g. Cmd-K → Ctrl-K.
 ///
 /// Actions: `key:ctrl+k` sends a key combination, `text:…` literal text, and anything
@@ -34,15 +34,7 @@ public struct KeyBinding: Sendable, Equatable {
         }
     }
 
-    /// Parses the value of a `keybind` line: `<trigger> = <action>`.
-    public static func parse(_ value: String) -> Result<KeyBinding, ParseError> {
-        guard let eq = value.firstIndex(of: "=") else {
-            return .failure(.init("expected <trigger> = <action>, e.g. cmd+k = key:ctrl+k"))
-        }
-        return parse(trigger: String(value[..<eq]), action: String(value[value.index(after: eq)...]))
-    }
-
-    /// Parses a binding given as its two parts (a `[keybind]` entry in the config).
+    /// Parses a `[keybind]` entry: `'<trigger>' = '<action>'`.
     public static func parse(trigger triggerText: String, action actionText: String) -> Result<KeyBinding, ParseError> {
         let triggerText = triggerText.trimmingCharacters(in: .whitespaces)
         let actionText = actionText.trimmingCharacters(in: .whitespaces)

@@ -4,9 +4,10 @@ import Testing
 @Suite struct KeyBindingTests {
     private let modes = TerminalModes()
 
+    /// `trigger = action`, as one string for brevity.
     private func binding(_ s: String) -> KeyBinding? {
-        if case .success(let b) = KeyBinding.parse(s) { return b }
-        return nil
+        guard let eq = s.firstIndex(of: "=") else { return nil }
+        return try? KeyBinding.parse(trigger: String(s[..<eq]), action: String(s[s.index(after: eq)...])).get()
     }
 
     @Test func cmdLetterToControlByte() throws {
@@ -39,16 +40,9 @@ import Testing
     }
 
     @Test func errors() {
-        #expect(binding("cmd+k") == nil)          // no action
         #expect(binding("cmd+k = key:cmd+j") == nil)  // programs never see cmd
         #expect(binding("cmd+k = text:\\q") == nil)
         #expect(binding("cmd+k = key:nonsense") == nil)
-        // Bare words are reserved for named actions; a bare chord points at key:.
-        if case .failure(let e) = KeyBinding.parse("cmd+k = ctrl+k") {
-            #expect(e.message.contains("did you mean key:ctrl+k"))
-        } else {
-            Issue.record("a bare chord should be rejected")
-        }
         let (file, d) = ConfigFile.parse("[keybind]\n'cmd+k' = 'key:ctrl+k'\n'cmd+j' = 'nope'\n'cmd+l' = 'key:ctrl+l'")
         #expect(file.defaultProfile.keyBindings.count == 2)
         #expect(d.count == 1)

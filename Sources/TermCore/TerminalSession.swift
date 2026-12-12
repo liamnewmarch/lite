@@ -100,14 +100,8 @@ public final class TerminalSession: @unchecked Sendable {
         Array("\u{1B}]52;\(selection);\(Data(text.utf8).base64EncodedString())\u{1B}\\".utf8)
     }
 
-    /// Resizes the engine first, then the PTY, so output produced for the new
-    /// size is parsed at the new size.
-    public func resize(_ size: PTYProcess.Size) {
-        resizeScreen(size)
-        resizeProgram(size)
-    }
-
-    /// Resizes (and re-wraps) the screen only; tell the program with `resizeProgram`.
+    /// Resizes (and re-wraps) the screen only; tell the program with `resizeProgram`, after
+    /// this, so output produced for the new size is parsed at the new size.
     public func resizeScreen(_ size: PTYProcess.Size) {
         engine.resize(cols: Int(size.cols), rows: Int(size.rows))
     }

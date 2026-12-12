@@ -243,13 +243,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if alert.runModal() == .alertSecondButtonReturn { openSettings(nil) }
     }
 
-    /// Lite > Settings… (Cmd-,): creates the config file (schema + docs link) if
-    /// needed and opens it in `$EDITOR`, in a new tab of the current window.
-    ///
-    /// The editor runs through the login shell: an app started from the Dock doesn't
-    /// inherit `$EDITOR` from shell profiles, but a login shell reads them. `$EDITOR`
-    /// is left unquoted so values with arguments (`code --wait`) work; vi if unset.
-    /// Saving reloads the config as usual; quitting the editor closes the tab.
     /// Lite › About Lite: the standard panel (name, icon, version from Info.plist) with a
     /// link to the project in the credits area.
     @objc func showAbout(_ sender: Any?) {
@@ -266,6 +259,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
     }
 
+    /// Lite > Settings… (Cmd-,): creates the config file (schema + docs link) if
+    /// needed and opens it in `$EDITOR`, in a new tab of the current window.
+    ///
+    /// The editor runs through the login shell: an app started from the Dock doesn't
+    /// inherit `$EDITOR` from shell profiles, but a login shell reads them. `$EDITOR`
+    /// is left unquoted so values with arguments (`code --wait`) work; vi if unset.
+    /// Saving reloads the config as usual; quitting the editor closes the tab.
     @objc func openSettings(_ sender: Any?) {
         guard let url = ensureConfigFile() else { NSSound.beep(); return }
         openInEditor(path: url.path, title: "Settings")

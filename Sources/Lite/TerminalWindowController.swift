@@ -177,9 +177,9 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
     var currentDirectory: String? { session?.currentDirectory }
     var runningProgram: String? { session?.runningProgram }
 
-    /// Applies a (re)loaded config. Font, colours, padding, key bindings and Option-as-Meta update live;
-    /// scrollback size and the default cursor apply to new tabs.
-    /// Applies the tab's (re)loaded profile, with its command-line overrides on top.
+    /// Applies the tab's (re)loaded profile, with its command-line overrides on top. Font,
+    /// colours, padding, key bindings and Option-as-Meta update live; scrollback size and the
+    /// default cursor apply to new tabs.
     func apply(_ profile: Config) {
         profileConfig = profile
         let newConfig = ConfigOverrides.applied(overrides, to: profile)
@@ -325,13 +325,13 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
 
     // MARK: - Closing
 
-    /// Confirm before closing a tab that's running something other than its shell.
     /// Closes the tab without asking, even if a program is running (control interface).
     func closeWithoutConfirmation() {
         closeConfirmed = true
         window?.close()
     }
 
+    /// Confirm before closing a tab that's running something other than its shell.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard !closeConfirmed, let program = runningProgram else { return true }
         let alert = NSAlert()
@@ -376,10 +376,9 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
     /// The tab bar appears with the second tab and disappears with the last but one, which
     /// changes how much of each tab's window it covers. Tabs that aren't selected get no
     /// layout pass then (or when they're shown again), so their top rows ended up under the
-    /// tab bar: re-measure them all once AppKit has updated the bar.
-    /// (Not KVO on `contentLayoutRect`: observing an NSWindow swaps its class for a generated
-    /// subclass, which broke dragging windows by the title bar.)
-    /// Twice: once AppKit has updated the bar, and again once its animation has finished.
+    /// tab bar: re-measure them all twice, once AppKit has updated the bar and again once its
+    /// animation has finished. (Not KVO on `contentLayoutRect`: observing an NSWindow swaps its
+    /// class for a generated subclass, which broke dragging windows by the title bar.)
     static func remeasureTabs(_ windows: [NSWindow]) {
         Task { @MainActor in
             remeasureNow(windows)
