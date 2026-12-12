@@ -29,6 +29,9 @@ final class TerminalView: NSView {
     /// bar (safe area) is always added to the top on top of this.
     static let defaultPadding = NSEdgeInsets(top: 2, left: 6, bottom: 4, right: 6)
 
+    /// `topInset` when the grid was last measured (`updateGeometry`).
+    private var measuredTopInset: CGFloat = 0
+
     /// Padding on all four sides, in points (`window-padding`); nil = `defaultPadding`.
     var padding: CGFloat? {
         didSet { if padding != oldValue { updateGeometry() } }
@@ -226,6 +229,7 @@ final class TerminalView: NSView {
     /// Re-measures the grid; also called when the native tab bar appears or disappears
     /// (`TerminalWindowController.remeasureTabs`).
     func updateGeometry() {
+        measuredTopInset = topInset
         let scale = metalLayer.contentsScale
         metalLayer.drawableSize = CGSize(width: (bounds.width * scale).rounded(),
                                          height: (bounds.height * scale).rounded())
@@ -299,6 +303,10 @@ final class TerminalView: NSView {
     }
 
     private func render() {
+        // A safety net: AppKit changes the title/tab bar's height without always giving this
+        // view a layout pass (full screen, Show/Hide Tab Bar, tabs that aren't selected), which
+        // left a gap or rows under the bar. Any frame drawn after that re-measures first.
+        if window != nil, abs(topInset - measuredTopInset) > 0.5 { updateGeometry() }
         guard let window, let geometry, bounds.width > 0, bounds.height > 0 else { return }
         needsRender = false
 

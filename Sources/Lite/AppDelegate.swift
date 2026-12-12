@@ -31,6 +31,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make()
+        // View › Show/Hide Tab Bar (and the tab bar's own menu) changes how much of each tab's
+        // window the bar covers without a layout pass: re-measure that window's tabs.
+        NotificationCenter.default.addObserver(forName: NSMenu.didSendActionNotification, object: nil,
+                                               queue: .main) { note in
+            let item = note.userInfo?["MenuItem"] as? NSMenuItem
+            guard item?.action == #selector(NSWindow.toggleTabBar(_:)) else { return }
+            MainActor.assumeIsolated {
+                for case let c as TerminalWindowController in NSApp.windows.map(\.windowController) {
+                    c.remeasureTabGroup()
+                }
+            }
+        }
         loadConfig(showErrors: true)
         configWatcher = ConfigWatcher(url: Config.fileURL) { [weak self] in self?.loadConfig(showErrors: true) }
         newWindow(command: startupCommand)

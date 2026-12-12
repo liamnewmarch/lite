@@ -354,6 +354,17 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
         Notifier.shared.tabDidFocus(tabID)
     }
 
+    /// Full screen hides the title bar (and changes whether the tab bar is shown), and the
+    /// tabs that aren't selected get no layout pass: re-measure the whole window.
+    func windowDidEnterFullScreen(_ notification: Notification) { remeasureTabGroup() }
+    func windowDidExitFullScreen(_ notification: Notification) { remeasureTabGroup() }
+
+    /// Every tab in this window (after View › Show/Hide Tab Bar, full screen…).
+    func remeasureTabGroup() {
+        guard let window else { return }
+        Self.remeasureTabs(window.tabbedWindows ?? [window])
+    }
+
     func windowWillClose(_ notification: Notification) {
         Notifier.shared.tabDidClose(tabID)
         session?.terminate()
@@ -368,11 +379,18 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
     /// tab bar: re-measure them all once AppKit has updated the bar.
     /// (Not KVO on `contentLayoutRect`: observing an NSWindow swaps its class for a generated
     /// subclass, which broke dragging windows by the title bar.)
-    private static func remeasureTabs(_ windows: [NSWindow]) {
-        DispatchQueue.main.async {
-            for case let c as TerminalWindowController in windows.map(\.windowController) {
-                c.terminalView.updateGeometry()
-            }
+    /// Twice: once AppKit has updated the bar, and again once its animation has finished.
+    static func remeasureTabs(_ windows: [NSWindow]) {
+        Task { @MainActor in
+            remeasureNow(windows)
+            try? await Task.sleep(for: .milliseconds(350))
+            remeasureNow(windows)
+        }
+    }
+
+    private static func remeasureNow(_ windows: [NSWindow]) {
+        for case let c as TerminalWindowController in windows.map(\.windowController) {
+            c.terminalView.updateGeometry()
         }
     }
 }
