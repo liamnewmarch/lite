@@ -204,12 +204,7 @@ extension TerminalView: @MainActor NSTextInputClient, @MainActor TerminalKeyboar
     /// The user's binding for this key press, if any (the last one in the config wins).
     private func keyBinding(for event: NSEvent) -> KeyBinding? {
         guard !keyBindings.isEmpty, event.type == .keyDown else { return nil }
-        let flags = event.modifierFlags
-        var mods: KeyChord.Modifiers = []
-        if flags.contains(.command) { mods.insert(.command) }
-        if flags.contains(.control) { mods.insert(.control) }
-        if flags.contains(.option) { mods.insert(.option) }
-        if flags.contains(.shift) { mods.insert(.shift) }
+        let mods = event.modifierFlags.keyChordModifiers
         let key: KeyChord.Key
         if let special = specialKey(event) {
             key = .special(special == .backtab ? .tab : special)

@@ -153,6 +153,15 @@ extension TerminalView: NSMenuItemValidation {
         if mouseButtonReported == 1 { mouseButtonReported = nil; report(.release, button: 1, event: event) }
     }
 
+    // Drags with the right or middle button, while the program has that press (tmux, vim…).
+    override func rightMouseDragged(with event: NSEvent) {
+        if mouseButtonReported == 2 { report(.drag, button: 2, event: event) } else { super.rightMouseDragged(with: event) }
+    }
+
+    override func otherMouseDragged(with event: NSEvent) {
+        if mouseButtonReported == 1 { report(.drag, button: 1, event: event) }
+    }
+
     private func updateSelectionHead(_ event: NSEvent) {
         guard var s = selection else { return }
         let head = gridPoint(event)

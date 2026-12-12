@@ -169,12 +169,14 @@ public enum Control {
     public enum SocketError: Error, CustomStringConvertible {
         case system(String, Int32)
         case pathTooLong(String)
+        case inUse
         case badReply
 
         public var description: String {
             switch self {
             case .system(let what, let code): "\(what): \(String(cString: strerror(code)))"
             case .pathTooLong(let path): "socket path too long (Unix sockets allow 103 bytes): \(path)"
+            case .inUse: "another Lite is already listening there"
             case .badReply: "unreadable reply from Lite"
             }
         }
@@ -200,15 +202,27 @@ public enum Control {
 
     /// Listens on `path` (replacing a stale socket file), mode 0600. Each connection is
     /// handled on a background queue; `handler` produces the reply.
+    ///
+    /// Two Lites can be configured with the same path (a development build reading your usual
+    /// config): the second refuses (`inUse`) instead of taking over the first one's socket, and
+    /// `stop()` only removes the file if it's still this server's.
     public final class Server: @unchecked Sendable {
         private let source: DispatchSourceRead
         public let path: String
+        /// The socket file's inode once bound, so `stop()` leaves a newer server's file alone.
+        private var inode: ino_t = 0
 
         public init(path: String = Control.socketPath, handler: @escaping @Sendable (Request) -> Response) throws {
             self.path = path
+            if Control.isListening(path) { throw SocketError.inUse }
             let fd = socket(AF_UNIX, SOCK_STREAM, 0)
             guard fd >= 0 else { throw SocketError.system("socket", errno) }
-            unlink(path)
+            unlink(path) // a stale file from a Lite that didn't quit cleanly
+            // A client that hangs up before the reply (a timed-out `lite`, `isListening`) mustn't
+            // SIGPIPE the process. Set on the listener: accepted sockets inherit it, and setting it
+            // on one whose peer has already gone fails (EINVAL).
+            var on: Int32 = 1
+            setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
             do {
                 try withAddress(path) { addr, len in
                     // umask so the socket is created 0600, with no window where it's wider.
@@ -217,6 +231,7 @@ public enum Control {
                     guard bind(fd, addr, len) == 0 else { throw SocketError.system("bind", errno) }
                 }
                 guard listen(fd, 8) == 0 else { throw SocketError.system("listen", errno) }
+                inode = Control.inode(path) ?? 0
             } catch {
                 close(fd)
                 throw error
@@ -247,16 +262,31 @@ public enum Control {
             source.resume()
         }
 
-        /// Stops listening and removes the socket file.
+        /// Stops listening and removes the socket file, unless another server has replaced it.
         public func stop() {
             source.cancel()
-            unlink(path)
+            if inode != 0, Control.inode(path) == inode { unlink(path) }
         }
 
         deinit { source.cancel() }
     }
 
     // MARK: - Plumbing
+
+    /// Whether something accepts connections on `path`.
+    static func isListening(_ path: String) -> Bool {
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        return (try? withAddress(path) { addr, len in
+            guard connect(fd, addr, len) == 0 else { throw SocketError.system("connect", errno) }
+        }) != nil
+    }
+
+    private static func inode(_ path: String) -> ino_t? {
+        var st = stat()
+        return lstat(path, &st) == 0 ? st.st_ino : nil
+    }
 
     private static func withAddress(_ path: String, _ body: (UnsafePointer<sockaddr>, socklen_t) throws -> Void) throws {
         var addr = sockaddr_un()

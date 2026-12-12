@@ -42,3 +42,29 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: path))
     }
 }
+
+@Suite struct ControlSharingTests {
+    private func tempSocket() -> String {
+        (NSTemporaryDirectory() as NSString).appendingPathComponent("lite-test-\(UUID().uuidString.prefix(8)).sock")
+    }
+
+    /// A second Lite on the same path refuses instead of taking the first one's socket.
+    @Test func aLiveSocketIsntTakenOver() throws {
+        let path = tempSocket()
+        let first = try Control.Server(path: path) { _ in Control.Response(error: "first") }
+        defer { first.stop() }
+        #expect(throws: Control.SocketError.self) { _ = try Control.Server(path: path) { _ in Control.Response() } }
+        #expect(try Control.send(.init(command: "list"), path: path).error == "first")
+    }
+
+    /// `stop()` leaves a socket file that another server has since put there.
+    @Test func stopLeavesAnotherServersFile() throws {
+        let path = tempSocket()
+        let old = try Control.Server(path: path) { _ in Control.Response() }
+        unlink(path) // as if it had gone stale and been replaced
+        let new = try Control.Server(path: path) { _ in Control.Response(error: "new") }
+        defer { new.stop() }
+        old.stop()
+        #expect(try Control.send(.init(command: "list"), path: path).error == "new")
+    }
+}

@@ -144,3 +144,19 @@ func spawn(_ args: [String], size: PTYProcess.Size = .init(cols: 80, rows: 24),
         #expect(c.workingDirectory == UserInfo.current().home)
     }
 }
+
+@Suite struct PTYLifetimeTests {
+    /// The fd stays open until the process object goes (never under a late write or resize,
+    /// where the number could already be another tab's), and it does go once the child exits.
+    @Test func lateCallsAreHarmlessAndTheProcessIsFreed() async throws {
+        let c = Capture()
+        var pty: PTYProcess? = try spawn(["/bin/sh", "-c", "exit 0"], capture: c)
+        weak let weakPTY = pty
+        #expect(await c.wait { c.exitCode.withLock { $0 } != nil })
+        pty?.write("late\r")
+        pty?.resize(.init(cols: 10, rows: 5))
+        _ = pty?.foregroundProcessGroup
+        pty = nil
+        #expect(await c.wait { weakPTY == nil }) // the threads and write queue let go
+    }
+}

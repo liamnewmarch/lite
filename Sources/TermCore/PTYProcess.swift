@@ -12,8 +12,10 @@ import Synchronization
 ///   background jobs can keep the slave open after the shell exits). `onExit` runs once on
 ///   that thread. A kqueue/Dispatch process source looks neater but registers asynchronously,
 ///   so a child that exits immediately can be missed.
-/// - The read thread owns the fd and closes it after EOF/EIO, so `terminate()` never
-///   closes an fd out from under a blocked `read()`.
+/// - The fd is closed in `deinit`, never earlier: the read thread, the waiter and queued
+///   writes all hold the process, so it can't be closed under a blocked `read()`, and a
+///   late write or resize can't land on a reused fd number (another tab's PTY). After the
+///   shell exits they just get EIO.
 public final class PTYProcess: @unchecked Sendable {
     public struct Size: Sendable, Equatable {
         public var cols: UInt16
@@ -77,14 +79,14 @@ public final class PTYProcess: @unchecked Sendable {
     public func write(_ bytes: some Sequence<UInt8>) {
         let data = Array(bytes)
         guard !data.isEmpty else { return }
-        writeQueue.async { [fd] in
+        writeQueue.async { [self] in
             data.withUnsafeBytes { buf in
                 var offset = 0
                 while offset < buf.count {
                     let n = Darwin.write(fd, buf.baseAddress! + offset, buf.count - offset)
                     if n > 0 { offset += n; continue }
                     if n < 0 && (errno == EINTR || errno == EAGAIN) { continue }
-                    return // EIO/EBADF: child gone or fd closed
+                    return // EIO: child gone
                 }
             }
         }
@@ -131,15 +133,14 @@ public final class PTYProcess: @unchecked Sendable {
         }
     }
 
+    deinit { close(fd) }
+
     // MARK: - Private
 
     private func readLoop(_ onData: @Sendable (UnsafeRawBufferPointer) -> Void) {
         let capacity = 64 * 1024
         let buffer = UnsafeMutableRawPointer.allocate(byteCount: capacity, alignment: 16)
-        defer {
-            buffer.deallocate()
-            close(fd)
-        }
+        defer { buffer.deallocate() }
         while true {
             let n = read(fd, buffer, capacity)
             if n > 0 {

@@ -49,6 +49,13 @@ public struct KeyBinding: Sendable, Equatable {
         guard let trigger = KeyChord(triggerText) else {
             return .failure(.init("unrecognised shortcut \"\(triggerText)\""))
         }
+        // Key presses are matched by their unshifted key, so a shifted symbol would never fire.
+        if case .character(let c) = trigger.key, let base = KeyChord.unshifted[c] {
+            let m = trigger.modifiers.union(.shift)
+            let names: [(KeyChord.Modifiers, String)] = [(.command, "cmd"), (.control, "ctrl"), (.option, "opt"), (.shift, "shift")]
+            let fixed = (names.filter { m.contains($0.0) }.map(\.1) + [base]).joined(separator: "+")
+            return .failure(.init("\"\(triggerText)\" never matches: write the key unshifted, \(fixed)"))
+        }
         if actionText.lowercased().hasPrefix("text:") {
             guard let text = unescape(String(actionText.dropFirst(5))) else {
                 return .failure(.init("bad escape in \"\(actionText)\" (use \\e, \\xNN, \\n, \\r, \\t or \\\\)"))
@@ -142,6 +149,14 @@ public struct KeyChord: Sendable, Equatable {
         guard let key = Self.key(named: last) else { return nil }
         self.init(key: key, modifiers: mods)
     }
+
+    /// Shifted symbols on a US keyboard and their keys ("{" is Shift-[). Triggers must use the
+    /// unshifted key, since that's what key presses are matched by.
+    public static let unshifted: [String: String] = [
+        "{": "[", "}": "]", "<": ",", ">": ".", "?": "/", ":": ";", "\"": "'", "|": "\\", "_": "-",
+        "~": "`", "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8",
+        "(": "9", ")": "0",
+    ]
 
     private static func key(named name: String) -> Key? {
         switch name {

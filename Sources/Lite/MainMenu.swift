@@ -194,7 +194,7 @@ extension MainMenu {
             let (key, modifiers) = binding.trigger.menuKeyEquivalent
             for item in items where item.identifier == commandID(command) {
                 item.keyEquivalent = key
-                item.keyEquivalentModifierMask = Shortcut.flags(modifiers)
+                item.keyEquivalentModifierMask = NSEvent.ModifierFlags(modifiers)
             }
         }
     }
@@ -212,31 +212,31 @@ extension MainMenu {
         init(_ chord: KeyChord) {
             let (key, modifiers) = chord.menuKeyEquivalent
             self.key = key.lowercased()
-            self.modifiers = Self.flags(modifiers).rawValue
+            self.modifiers = NSEvent.ModifierFlags(modifiers).rawValue
         }
 
         init(_ item: NSMenuItem) {
             var key = item.keyEquivalent
             var flags = item.keyEquivalentModifierMask.intersection([.command, .control, .option, .shift])
             if key != key.lowercased() { key = key.lowercased(); flags.insert(.shift) } // "T" = Shift-T
-            if let base = Self.unshifted[key], flags.contains(.shift) { key = base }
+            if let base = KeyChord.unshifted[key], flags.contains(.shift) { key = base }
             self.key = key
             self.modifiers = flags.rawValue
         }
 
-        private static let unshifted: [String: String] = [
-            "{": "[", "}": "]", "<": ",", ">": ".", "?": "/", ":": ";", "\"": "'", "|": "\\", "_": "-",
-            "~": "`", "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8",
-            "(": "9", ")": "0",
-        ]
+    }
+}
 
-        static func flags(_ m: KeyChord.Modifiers) -> NSEvent.ModifierFlags {
-            var f: NSEvent.ModifierFlags = []
-            if m.contains(.command) { f.insert(.command) }
-            if m.contains(.control) { f.insert(.control) }
-            if m.contains(.option) { f.insert(.option) }
-            if m.contains(.shift) { f.insert(.shift) }
-            return f
-        }
+/// Lite's modifiers ↔ AppKit's, for key bindings and menus.
+extension NSEvent.ModifierFlags {
+    private static let pairs: [(NSEvent.ModifierFlags, KeyChord.Modifiers)] =
+        [(.command, .command), (.control, .control), (.option, .option), (.shift, .shift)]
+
+    init(_ m: KeyChord.Modifiers) {
+        self = Self.pairs.reduce(into: []) { f, p in if m.contains(p.1) { f.insert(p.0) } }
+    }
+
+    var keyChordModifiers: KeyChord.Modifiers {
+        Self.pairs.reduce(into: []) { m, p in if contains(p.0) { m.insert(p.1) } }
     }
 }

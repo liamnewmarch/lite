@@ -53,4 +53,16 @@ import Testing
         #expect(file.defaultProfile.keyBindings.count == 2)
         #expect(d.count == 1)
     }
+
+    /// Key presses are matched by their unshifted key, so a shifted symbol can never fire.
+    @Test func shiftedSymbolTriggers() {
+        func error(_ trigger: String) -> String? {
+            if case .failure(let e) = KeyBinding.parse(trigger: trigger, action: "next-tab") { return e.message }
+            return nil
+        }
+        #expect(error("cmd+!") == "\"cmd+!\" never matches: write the key unshifted, cmd+shift+1")
+        #expect(error("cmd+shift+{") == "\"cmd+shift+{\" never matches: write the key unshifted, cmd+shift+[")
+        #expect(error("cmd+shift+[") == nil)
+        #expect(error("cmd+plus") == nil) // the keypad's + is unshifted
+    }
 }
