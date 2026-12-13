@@ -109,6 +109,9 @@ enum MainMenu {
 
     private static func viewMenu() -> NSMenu {
         let menu = NSMenu(title: "View")
+        menu.addItem(item("Command Palette…", #selector(TerminalView.toggleCommandPalette(_:)), "p", [.command, .shift],
+                          command: .commandPalette))
+        menu.addItem(.separator())
         // Font size, per tab. Cmd-= is the usual Increase Size key (the + key unshifted); a hidden
         // alternate also takes Cmd-+ (Cmd-Shift-=).
         menu.addItem(item("Increase Size", #selector(TerminalWindowController.increaseFontSize(_:)), "=",
@@ -199,7 +202,7 @@ extension MainMenu {
         }
     }
 
-    private static func allItems(in menu: NSMenu) -> [NSMenuItem] {
+    static func allItems(in menu: NSMenu) -> [NSMenuItem] {
         menu.items.flatMap { [$0] + ($0.submenu.map(allItems(in:)) ?? []) }
     }
 

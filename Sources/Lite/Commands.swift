@@ -32,6 +32,7 @@ enum CommandPerformer {
         case .reloadConfig: app?.reloadConfig(nil)
         case .toggleFullScreen: window?.toggleFullScreen(nil)
         case .toggleDebugOverlay: view.toggleDebugOverlay(nil)
+        case .commandPalette: view.toggleCommandPalette(nil)
         case .quit: NSApp.terminate(nil)
         }
     }

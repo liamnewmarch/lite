@@ -30,6 +30,8 @@ extension TerminalView: NSMenuItemValidation {
     // MARK: - Buttons
 
     override func mouseDown(with event: NSEvent) {
+        // A click on the terminal (not the palette, which takes its own clicks) closes the palette.
+        if commandPalette != nil { closeCommandPalette(); return }
         if let window, isInTitleBar(event) {
             // The view extends under the transparent title bar, and AppKit doesn't move a
             // window by a click on an opaque view, so title bar clicks arrived here and

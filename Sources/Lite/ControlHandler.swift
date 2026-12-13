@@ -84,8 +84,13 @@ enum ControlHandler {
         case "send-text":
             guard let tab = target() else { return noTab() }
             guard let text = request.text, !text.isEmpty else { return .failure("no text") }
-            // As typed: through the text input path (and the kitty protocol, if on).
-            tab.terminalView.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+            // As typed: through the text input path (and the kitty protocol, if on), or into the
+            // command palette's search field while it's open.
+            if let palette = tab.terminalView.commandPalette {
+                palette.insert(text)
+            } else {
+                tab.terminalView.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+            }
             return Control.Response()
 
         case "send-keys":
@@ -147,6 +152,11 @@ enum ControlHandler {
                     _ = NSApp.mainMenu?.performKeyEquivalent(with: down)
                 }
             }
+        } else if view.commandPalette != nil, let responder = tab.window?.firstResponder, responder !== view {
+            // The command palette's search field (its field editor) has the keys.
+            responder.keyDown(with: down)
+            responder.keyUp(with: up)
+            return
         } else {
             view.keyDown(with: down)
         }

@@ -71,6 +71,7 @@ final class TerminalView: NSView {
     var scrollAccumulator: CGFloat = 0     // fractional rows from trackpad deltas
     var autoscrollTimer: Timer?
     var hoveredLink: TerminalLink?         // underlined while Cmd is held (TerminalView+Links.swift)
+    var commandPalette: CommandPalette?    // open over this tab (CommandPalette.swift)
 
     private var displayLink: CADisplayLink?
     private var needsRender = true
@@ -197,11 +198,14 @@ final class TerminalView: NSView {
 
     /// Height of the title bar (and tab bar) over the view, in points. Read from the window's
     /// content layout rect rather than `safeAreaInsets`, which can lag a step behind it when
-    /// the tab bar appears or disappears.
+    /// the tab bar appears or disappears. From its height, not its top edge: the rect always
+    /// reaches the bottom of the window here, but right after the first glass view is added to a
+    /// window (the command palette) AppKit briefly reports its origin a window's height too low,
+    /// which put the palette off screen the first time it opened in each window.
     var topInset: CGFloat {
         guard let window else { return safeAreaInsets.top }
         let layoutRect = convert(window.contentLayoutRect, from: nil)
-        return max(0, bounds.maxY - layoutRect.maxY)
+        return max(0, bounds.height - layoutRect.height)
     }
 
     /// Grid size for the current bounds. Pixel-snapped so cells align with the screen.
@@ -237,6 +241,7 @@ final class TerminalView: NSView {
         let old = geometry
         geometry = g
         setNeedsRender()
+        commandPalette?.place(in: self)
         if old?.cols != g.cols || old?.rows != g.rows {
             onGridResize?(g)
         }

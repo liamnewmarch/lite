@@ -21,6 +21,8 @@ public enum LiteCommand: Sendable, Equatable, Hashable {
     case openSettings, reloadConfig
     case toggleFullScreen
     case toggleDebugOverlay
+    /// Shows or hides the command palette (a searchable list of these commands).
+    case commandPalette
     case quit
 
     /// The commands without arguments (and the bare forms of `new-window`/`new-tab`).
@@ -29,7 +31,7 @@ public enum LiteCommand: Sendable, Equatable, Hashable {
         .previousTab, .nextTab, .lastTab,
         .increaseFontSize, .decreaseFontSize, .resetFontSize,
         .copy, .paste, .selectAll, .clear,
-        .openSettings, .reloadConfig, .toggleFullScreen, .toggleDebugOverlay, .quit,
+        .openSettings, .reloadConfig, .toggleFullScreen, .toggleDebugOverlay, .commandPalette, .quit,
     ]
 
     private static let simple: [String: LiteCommand] = Dictionary(
@@ -64,6 +66,7 @@ public enum LiteCommand: Sendable, Equatable, Hashable {
         case .reloadConfig: "reload-config"
         case .toggleFullScreen: "toggle-full-screen"
         case .toggleDebugOverlay: "toggle-debug-overlay"
+        case .commandPalette: "command-palette"
         case .quit: "quit"
         }
     }
@@ -99,6 +102,7 @@ public enum LiteCommand: Sendable, Equatable, Hashable {
         case .reloadConfig: "Reload Configuration"
         case .toggleFullScreen: "Enter Full Screen"
         case .toggleDebugOverlay: "Toggle Debug Overlay"
+        case .commandPalette: "Command Palette…"
         case .quit: "Quit Lite"
         }
     }

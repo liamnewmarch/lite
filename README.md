@@ -129,7 +129,10 @@ Actions without `key:` or `text:` are commands:
 | `open-settings`, `reload-config` | Open the config, or reload it |
 | `toggle-full-screen` | Enter or leave full screen |
 | `toggle-debug-overlay` | Show or hide frame timings (View › Toggle Debug Overlay, Shift-Opt-Cmd-D) |
+| `command-palette` | Show or hide the command palette (View › Command Palette…, Shift-Cmd-P) |
 | `quit` | Quit Lite |
+
+View › Command Palette… (<kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>P</kbd>) lists these commands with their shortcuts: type to search (`clr` finds Clear), use the arrow keys, then Return to run one or Esc to close.
 
 The menus show the default profile's bindings: a command's menu item shows its new shortcut, and a menu item whose shortcut you've bound to something else shows none.
 
