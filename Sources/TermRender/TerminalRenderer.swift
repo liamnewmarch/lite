@@ -207,9 +207,17 @@ public final class TerminalRenderer {
         let defaultBG = palette.background
         let cursor = grid.cursor
         let selection = grid.selection
+        let finds = grid.findHighlights // by row, then column
+        let findMatchBG = palette.findMatchBackground
+        var findIndex = 0
 
         for row in 0..<grid.rows {
             let y = origin.y + row * ch
+            // This row's find highlights: finds[rowFinds].
+            while findIndex < finds.count && finds[findIndex].row < row { findIndex += 1 }
+            var findEnd = findIndex
+            while findEnd < finds.count && finds[findEnd].row == row { findEnd += 1 }
+            let rowFinds = findIndex..<findEnd
             // Merge runs of same-coloured backgrounds into one rect.
             var runStart = 0
             var runColor: RGB?
@@ -219,6 +227,15 @@ public final class TerminalRenderer {
                 var fg = palette.resolve(cell.fg, foreground: true)
                 var bg = palette.resolve(cell.bg, foreground: false)
                 if cell.attrs.contains(.inverse) { swap(&fg, &bg) }
+                // Find: the current match, then other matches; the selection and cursor win.
+                if !rowFinds.isEmpty, let h = finds[rowFinds].first(where: { $0.cols.contains(col) }) {
+                    if h.isCurrent {
+                        bg = Palette.findCurrentBackground
+                        fg = Palette.findCurrentForeground
+                    } else {
+                        bg = findMatchBG
+                    }
+                }
                 if let selection, selection.contains(col: col, row: row) {
                     bg = palette.selectionBackground
                     if let sfg = palette.selectionForeground { fg = sfg }

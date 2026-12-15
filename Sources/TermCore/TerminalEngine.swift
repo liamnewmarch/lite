@@ -56,6 +56,28 @@ public protocol TerminalEngine: AnyObject, Sendable {
     /// Clears the scrollback and the screen, keeping the cursor's line (moved to the top).
     /// False on the alternate screen, where nothing changes.
     func clearScrollbackAndScreen() -> Bool
+
+    // MARK: Find (Find.swift)
+
+    /// The next match above (`.up`) or below `from`, wrapping around scrollback + screen.
+    /// `from` is the current match, or nil to start at the top of the scrollback (down) or
+    /// the end of the screen (up). `inclusive` (typing) keeps a match that starts where `from` does, so the
+    /// current match grows as you type; otherwise (Return, Cmd-G) the search moves past it.
+    /// Scrolls the view to show the match.
+    func find(_ query: FindQuery, direction: FindDirection, from: FindMatch?, inclusive: Bool) -> FindMatch?
+    /// How many matches there are, and which one is `current`. Cached until output arrives.
+    func findSummary(_ query: FindQuery, current: FindMatch?) -> FindSummary
+    /// The visible cells that match, for drawing; empty if the search ran out of time.
+    func findHighlights(_ query: FindQuery, current: FindMatch?) -> [FindHighlight]
+    /// The find bar closed: drops the search state.
+    func endFind()
+}
+
+extension TerminalEngine {
+    /// Steps past `from` (Return, Cmd-G).
+    public func find(_ query: FindQuery, direction: FindDirection, from: FindMatch?) -> FindMatch? {
+        find(query, direction: direction, from: from, inclusive: false)
+    }
 }
 
 /// A cell position. `row` is *absolute* (scroll-invariant): it identifies the same

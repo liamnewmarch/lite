@@ -14,6 +14,8 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
     // Guarded by terminal.terminalLock:
     private var needsFullSnapshot = true
     private var modifyOtherKeys = ModifyOtherKeysScanner()
+    /// SwiftTerm's search, while the find bar is open (nil otherwise: nothing to invalidate).
+    private var search: LiteSearch?
     private let events: TerminalEngineEvents
 
     public init(cols: Int, rows: Int, scrollback: Int = 10_000,
@@ -53,6 +55,7 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
         let reply = terminal.terminalLock.withLock {
             // modifyOtherKeys first: SwiftTerm ignores it (see ModifyOtherKeysScanner).
             let reply = modifyOtherKeys.scan(bytes)
+            search?.invalidate()
             terminal.feed(buffer: slice)
             return reply
         }
@@ -62,6 +65,7 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
     public func resize(cols: Int, rows: Int) {
         terminal.terminalLock.withLock {
             terminal.resize(cols: max(cols, 1), rows: max(rows, 1))
+            search?.invalidate()
             needsFullSnapshot = true
         }
     }
@@ -276,11 +280,95 @@ public final class SwiftTermEngine: TerminalEngine, @unchecked Sendable {
         }
     }
 
+    // MARK: - Find
+
+    public func find(_ query: FindQuery, direction: FindDirection, from: FindMatch?, inclusive: Bool) -> FindMatch? {
+        guard !query.isEmpty else { return nil }
+        return terminal.terminalLock.withLock {
+            if search == nil { search = terminal.liteMakeSearch(limit: FindSummary.limit) }
+            let alternate = terminal.isCurrentBufferAlternate
+            let v = terminal.liteViewport, rows = terminal.rows, cols = terminal.cols
+            let start: (row: Int, col: Int, length: Int)
+            var inclusive = inclusive
+            if let from = usable(from, viewport: v) {
+                start = (from.start.row, from.start.col, from.length)
+            } else if direction == .up {
+                start = (v.endRow - 1, cols, 0) // the end of the buffer
+                inclusive = true
+            } else {
+                start = (v.firstRow, 0, 0) // the start of the buffer, which may itself match
+                inclusive = true
+            }
+            guard let found = search?.find(query.text, caseSensitive: query.caseSensitive,
+                                           backward: direction == .up, from: start,
+                                           inclusive: inclusive) else { return nil }
+            let match = FindMatch(start: GridPoint(row: found.row, col: found.col), length: found.length,
+                                  alternateScreen: alternate)
+            // Scroll only if it's out of view, putting it a third of the way down.
+            let lastRow = found.row + (found.col + max(found.length, 1) - 1) / max(cols, 1)
+            if found.row < v.topRow || lastRow >= v.topRow + rows {
+                let top = found.row - rows / 3
+                terminal.liteScrollViewport(toOffset: v.maxOffset - (top - v.firstRow))
+            }
+            return match
+        }
+    }
+
+    public func findSummary(_ query: FindQuery, current: FindMatch?) -> FindSummary {
+        guard !query.isEmpty else { return .none }
+        return terminal.terminalLock.withLock {
+            if search == nil { search = terminal.liteMakeSearch(limit: FindSummary.limit) }
+            let current = usable(current, viewport: terminal.liteViewport)
+            let s = search!.summary(query.text, caseSensitive: query.caseSensitive,
+                                    current: current.map { ($0.start.row, $0.start.col) })
+            return FindSummary(index: s.index, total: s.total, capped: s.capped)
+        }
+    }
+
+    public func findHighlights(_ query: FindQuery, current: FindMatch?) -> [FindHighlight] {
+        guard !query.isEmpty else { return [] }
+        return terminal.terminalLock.withLock {
+            if search == nil { search = terminal.liteMakeSearch(limit: FindSummary.limit) }
+            let v = terminal.liteViewport, cols = terminal.cols
+            guard let rows = search?.visibleMatches(query.text, caseSensitive: query.caseSensitive,
+                                                    firstRow: v.topRow, rowCount: terminal.rows) else { return [] }
+            // The current match's cells, counted along the line (it may wrap onto later rows).
+            let currentCells = usable(current, viewport: v).map { m -> Range<Int> in
+                let first = m.start.row * cols + m.start.col
+                return first..<(first + max(m.length, 1))
+            }
+            var out: [FindHighlight] = []
+            for (i, ranges) in rows.enumerated() {
+                let base = (v.topRow + i) * cols
+                for r in ranges {
+                    let isCurrent = currentCells?.overlaps((base + r.lowerBound)..<(base + r.upperBound)) ?? false
+                    out.append(FindHighlight(row: i, cols: r, isCurrent: isCurrent))
+                }
+            }
+            return out
+        }
+    }
+
+    public func endFind() {
+        terminal.terminalLock.withLock { search = nil }
+    }
+
+    /// `match` if it still refers to a line in the current buffer (lock held). A match from
+    /// the other screen (a program switched between the normal and alternate one) or one
+    /// trimmed off the top of the scrollback is no use as a starting point.
+    private func usable(_ match: FindMatch?,
+                        viewport v: (offset: Int, maxOffset: Int, topRow: Int, firstRow: Int, endRow: Int)) -> FindMatch? {
+        guard let match, match.alternateScreen == terminal.isCurrentBufferAlternate,
+              match.start.row >= v.firstRow, match.start.row < v.endRow else { return nil }
+        return match
+    }
+
     // MARK: - Keys
 
     public func clearScrollbackAndScreen() -> Bool {
         terminal.terminalLock.withLock {
             guard terminal.liteClearToCursorLine() else { return false }
+            search?.invalidate()
             needsFullSnapshot = true
             return true
         }

@@ -115,6 +115,8 @@ public struct GridSnapshot: Sendable {
     public var cursor = CursorState()
     /// Set by the view each frame (not by the engine).
     public var selection: SelectionHighlight?
+    /// Find matches on screen, by row then column. Set by the view each frame.
+    public var findHighlights: [FindHighlight] = []
 
     public init(cols: Int, rows: Int) {
         self.cols = max(cols, 0)

@@ -261,6 +261,8 @@ extension TerminalView: NSMenuItemValidation {
         switch item.action {
         case #selector(copy(_:)): return selectedText() != nil
         case #selector(paste(_:)): return NSPasteboard.general.string(forType: .string) != nil
+        case #selector(findNextMatch(_:)), #selector(findPreviousMatch(_:)): return !find.text.isEmpty
+        case #selector(useSelectionForFind(_:)): return selectedText() != nil
         default: return true
         }
     }

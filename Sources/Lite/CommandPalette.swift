@@ -338,6 +338,7 @@ extension TerminalView {
 
     func openCommandPalette() {
         guard window != nil, commandPalette == nil else { return }
+        closeFind() // one panel at a time
         let palette = CommandPalette(rows: CommandPalette.currentRows()) // before the field takes focus
         palette.onClose = { [weak self] in self?.closeCommandPalette() }
         palette.onRun = { [weak self] command in

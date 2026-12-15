@@ -18,6 +18,9 @@ public enum LiteCommand: Sendable, Equatable, Hashable {
     case copy, paste, selectAll
     /// Clears the scrollback and the screen, keeping the cursor's line (at the top).
     case clear
+    /// Find in scrollback: open the find bar (or focus it), next/previous match, and fill
+    /// the query from the selection.
+    case find, findNext, findPrevious, useSelectionForFind
     case openSettings, reloadConfig
     case toggleFullScreen
     case toggleDebugOverlay
@@ -31,6 +34,7 @@ public enum LiteCommand: Sendable, Equatable, Hashable {
         .previousTab, .nextTab, .lastTab,
         .increaseFontSize, .decreaseFontSize, .resetFontSize,
         .copy, .paste, .selectAll, .clear,
+        .find, .findNext, .findPrevious, .useSelectionForFind,
         .openSettings, .reloadConfig, .toggleFullScreen, .toggleDebugOverlay, .commandPalette, .quit,
     ]
 
@@ -62,6 +66,10 @@ public enum LiteCommand: Sendable, Equatable, Hashable {
         case .paste: "paste"
         case .selectAll: "select-all"
         case .clear: "clear"
+        case .find: "find"
+        case .findNext: "find-next"
+        case .findPrevious: "find-previous"
+        case .useSelectionForFind: "use-selection-for-find"
         case .openSettings: "open-settings"
         case .reloadConfig: "reload-config"
         case .toggleFullScreen: "toggle-full-screen"
@@ -98,6 +106,10 @@ public enum LiteCommand: Sendable, Equatable, Hashable {
         case .paste: "Paste"
         case .selectAll: "Select All"
         case .clear: "Clear"
+        case .find: "Find…"
+        case .findNext: "Find Next"
+        case .findPrevious: "Find Previous"
+        case .useSelectionForFind: "Use Selection for Find"
         case .openSettings: "Settings…"
         case .reloadConfig: "Reload Configuration"
         case .toggleFullScreen: "Enter Full Screen"

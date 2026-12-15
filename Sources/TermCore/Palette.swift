@@ -42,6 +42,17 @@ public struct Palette: Sendable, Equatable {
         indexed = table
     }
 
+    // Find highlights. Built in for now (themes may make them settings, wishlist 17).
+    /// The yellow every other match is tinted toward (`findMatchBackground`).
+    public static let findYellow = RGB(hex: 0xE8C547)
+    /// The current match: strong orange with dark text, readable on any theme.
+    public static let findCurrentBackground = RGB(hex: 0xFF9F1C)
+    public static let findCurrentForeground = RGB(hex: 0x1A1A1A)
+
+    /// Other matches: the background mixed toward yellow, so it reads as muted on dark
+    /// themes and pale on light ones, and the text keeps its own colours.
+    public var findMatchBackground: RGB { background.mixed(with: Self.findYellow, 0.4) }
+
     public func resolve(_ color: TermColor, foreground isForeground: Bool) -> RGB {
         switch color {
         case .default: return isForeground ? foreground : background

@@ -85,9 +85,11 @@ enum ControlHandler {
             guard let tab = target() else { return noTab() }
             guard let text = request.text, !text.isEmpty else { return .failure("no text") }
             // As typed: through the text input path (and the kitty protocol, if on), or into the
-            // command palette's search field while it's open.
+            // command palette's search field while it's open, or the find bar's while it has focus.
             if let palette = tab.terminalView.commandPalette {
                 palette.insert(text)
+            } else if let findBar = tab.terminalView.findBar, findBar.isEditing {
+                findBar.insert(text)
             } else {
                 tab.terminalView.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
             }
@@ -152,8 +154,8 @@ enum ControlHandler {
                     _ = NSApp.mainMenu?.performKeyEquivalent(with: down)
                 }
             }
-        } else if view.commandPalette != nil, let responder = tab.window?.firstResponder, responder !== view {
-            // The command palette's search field (its field editor) has the keys.
+        } else if view.commandPalette != nil || view.findBar != nil, let responder = tab.window?.firstResponder, responder !== view {
+            // The command palette's or find bar's field (its field editor) has the keys.
             responder.keyDown(with: down)
             responder.keyUp(with: up)
             return

@@ -104,6 +104,18 @@ enum MainMenu {
         menu.addItem(item("Select All", #selector(NSText.selectAll(_:)), "a", command: .selectAll))
         menu.addItem(.separator())
         menu.addItem(item("Clear", #selector(TerminalView.clearScrollbackAndScreen(_:)), "k", command: .clear))
+        menu.addItem(.separator())
+        // Find in scrollback (FindBar.swift); the usual Edit › Find submenu and shortcuts.
+        let find = NSMenu(title: "Find")
+        find.addItem(item("Find…", #selector(TerminalView.openFind(_:)), "f", command: .find))
+        find.addItem(item("Find Next", #selector(TerminalView.findNextMatch(_:)), "g", command: .findNext))
+        find.addItem(item("Find Previous", #selector(TerminalView.findPreviousMatch(_:)), "g", [.command, .shift],
+                          command: .findPrevious))
+        find.addItem(item("Use Selection for Find", #selector(TerminalView.useSelectionForFind(_:)), "e",
+                          command: .useSelectionForFind))
+        let findItem = NSMenuItem(title: "Find", action: nil, keyEquivalent: "")
+        findItem.submenu = find
+        menu.addItem(findItem)
         return menu
     }
 

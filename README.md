@@ -24,6 +24,10 @@ scripts/signing-cert.sh create
 
 `make install` also links the `lite` command into `~/.local/bin`: `lite` opens the app, and `lite help` lists commands for scripting it (opening tabs, typing, reading the screen), which needs `control-socket = true` in the config.
 
+## Find
+
+Edit › Find… (Cmd-F) searches the scrollback and the screen. Matches on screen are highlighted, and the current one is orange. Typing selects the first match from the top of the scrollback; Return or Cmd-G goes to the next match below, Shift-Return or Shift-Cmd-G to the one above, wrapping around; Esc closes the bar. Case matters only when the text has a capital letter. Cmd-E searches for the selected text.
+
 ## Links
 
 Hold Cmd to underline the link under the mouse, and Cmd-click to open it. Lite finds URLs in the text and the hyperlinks programs mark with OSC 8 (`ls --hyperlink`, `delta`, compilers), and opens them with macOS. It also finds file paths, like `Sources/Lite/AppDelegate.swift:239` in compiler or `grep -n` output: they open in `$EDITOR` in a new tab, at that line, and folders open in Finder. Cmd-click works even when a program like tmux or vim has the mouse.
@@ -126,6 +130,8 @@ Actions without `key:` or `text:` are commands:
 | `increase-font-size`, `decrease-font-size`, `reset-font-size` | Change this tab's font size |
 | `copy`, `paste`, `select-all` | As in the Edit menu |
 | `clear` | Clear the scrollback and the screen, keeping the current line (Edit › Clear, Cmd-K) |
+| `find`, `find-next`, `find-previous` | Open the find bar, or go to the match above or below (Edit › Find, Cmd-F, Cmd-G, Shift-Cmd-G) |
+| `use-selection-for-find` | Search for the selected text (Cmd-E) |
 | `open-settings`, `reload-config` | Open the config, or reload it |
 | `toggle-full-screen` | Enter or leave full screen |
 | `toggle-debug-overlay` | Show or hide frame timings (View › Toggle Debug Overlay, Shift-Opt-Cmd-D) |

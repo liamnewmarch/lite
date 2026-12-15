@@ -72,6 +72,8 @@ final class TerminalView: NSView {
     var autoscrollTimer: Timer?
     var hoveredLink: TerminalLink?         // underlined while Cmd is held (TerminalView+Links.swift)
     var commandPalette: CommandPalette?    // open over this tab (CommandPalette.swift)
+    var findBar: FindBar?                  // open over this tab (FindBar.swift)
+    var find = FindState()                 // the query is kept while the bar is closed
 
     private var displayLink: CADisplayLink?
     private var needsRender = true
@@ -242,6 +244,7 @@ final class TerminalView: NSView {
         geometry = g
         setNeedsRender()
         commandPalette?.place(in: self)
+        findBar?.place(in: self)
         if old?.cols != g.cols || old?.rows != g.rows {
             onGridResize?(g)
         }
@@ -316,7 +319,8 @@ final class TerminalView: NSView {
         needsRender = false
 
         // Copy changed rows out under the engine's lock, then render without it.
-        session?.snapshot(into: &grid)
+        let changed = session?.snapshot(into: &grid) ?? false
+        if changed, findBar != nil { findOutputChanged() }
         // New output or scrolling can change the text under the mouse.
         if hoveredLink != nil || Self.wantsLinks(NSEvent.modifierFlags) { updateHoveredLink() }
         let frame = decoratedFrame()
@@ -337,6 +341,7 @@ final class TerminalView: NSView {
         if frame.cursor.blinking && focused && !blinkOn { frame.cursor.visible = false }
         if !markedText.isEmpty { drawMarkedText(into: &frame) }
         if let hoveredLink { underline(hoveredLink, in: &frame) }
+        if findBar != nil { frame.findHighlights = findHighlights() }
         return frame
     }
 
