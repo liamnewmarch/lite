@@ -62,7 +62,13 @@ final class FindBar: NSView, NSTextFieldDelegate {
     /// Focuses the field with its text selected, so typing replaces it (Cmd-F again does this).
     func focus() {
         window?.makeFirstResponder(field)
+        TextFieldEditing.prepare(field)
         field.currentEditor()?.selectAll(nil)
+    }
+
+    /// Text editing keys (Cmd-A, Cmd-Left, Cmd-Z…) go to the field, not the menus or bindings.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        TextFieldEditing.performKeyEquivalent(event, in: field) || super.performKeyEquivalent(with: event)
     }
 
     /// Whether the field has the keys (rather than the terminal).
@@ -70,7 +76,10 @@ final class FindBar: NSView, NSTextFieldDelegate {
 
     /// Text typed into the field from outside (the control interface's `send-text`).
     func insert(_ text: String) {
-        if !isEditing { window?.makeFirstResponder(field) }
+        if !isEditing {
+            window?.makeFirstResponder(field)
+            TextFieldEditing.prepare(field)
+        }
         field.currentEditor()?.insertText(text)
     }
 
@@ -119,7 +128,7 @@ final class FindBar: NSView, NSTextFieldDelegate {
         case #selector(NSResponder.moveUp(_:)): onStep?(.up)
         case #selector(NSResponder.moveDown(_:)): onStep?(.down)
         case #selector(NSResponder.cancelOperation(_:)): onClose?()
-        default: return false
+        default: return TextFieldEditing.doCommand(selector, in: textView)
         }
         return true
     }

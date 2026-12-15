@@ -111,7 +111,15 @@ final class CommandPalette: NSView, NSTextFieldDelegate, NSTableViewDataSource, 
         ) { [weak self] _ in MainActor.assumeIsolated { self?.onClose?() } }
     }
 
-    func focus() { window?.makeFirstResponder(field) }
+    func focus() {
+        window?.makeFirstResponder(field)
+        TextFieldEditing.prepare(field)
+    }
+
+    /// Text editing keys (Cmd-A, Cmd-Left, Cmd-Z…) go to the field, not the menus or bindings.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        TextFieldEditing.performKeyEquivalent(event, in: field) || super.performKeyEquivalent(with: event)
+    }
 
     /// Text typed into the search field from outside (the control interface's `send-text`).
     func insert(_ text: String) {
@@ -186,7 +194,7 @@ final class CommandPalette: NSView, NSTextFieldDelegate, NSTableViewDataSource, 
         case #selector(NSResponder.moveDown(_:)): select(table.selectedRow + 1)
         case #selector(NSResponder.insertNewline(_:)): run(table.selectedRow)
         case #selector(NSResponder.cancelOperation(_:)): onClose?()
-        default: return false
+        default: return TextFieldEditing.doCommand(selector, in: textView)
         }
         return true
     }
