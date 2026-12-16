@@ -9,8 +9,8 @@ import TermCore
 /// closes. Running closes the palette first, then runs the command for that tab through
 /// `CommandPerformer`, exactly as a key binding would.
 ///
-/// What's available is read from the menus when it opens (their validation, with the terminal
-/// still first responder), as are the shortcuts shown, so they include the user's bindings.
+/// What's available is decided when it opens by validating each command's menu item against this
+/// tab (`isEnabled`); the shortcuts shown come from the menus, so they include the user's bindings.
 @MainActor
 final class CommandPalette: NSView, NSTextFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
     struct Row {
@@ -266,11 +266,10 @@ final class CommandPalette: NSView, NSTextFieldDelegate, NSTableViewDataSource, 
     // MARK: - Contents
 
     /// Every command but the palette itself, with its menu item's shortcut and whether it can
-    /// run now. Call while the terminal is first responder, so the menus validate for its tab.
-    static func currentRows() -> [Row] {
+    /// run now in `view`'s tab.
+    static func currentRows(for view: TerminalView) -> [Row] {
         var items: [String: NSMenuItem] = [:]
         if let main = NSApp.mainMenu {
-            update(main)
             for item in MainMenu.allItems(in: main) {
                 guard let id = item.identifier?.rawValue, id.hasPrefix("lite.cmd.") else { continue }
                 let name = String(id.dropFirst("lite.cmd.".count))
@@ -281,14 +280,37 @@ final class CommandPalette: NSView, NSTextFieldDelegate, NSTableViewDataSource, 
             let item = items[command.name]
             return Row(command: command,
                        shortcut: item.map { shortcutGlyphs($0.keyEquivalent, $0.keyEquivalentModifierMask) } ?? "",
-                       enabled: item?.isEnabled ?? true)
+                       enabled: item.map { isEnabled($0, in: view) } ?? true)
         }
     }
 
-    /// Menus validate their items when they open; do it now, submenus included.
-    private static func update(_ menu: NSMenu) {
-        menu.update()
-        for item in menu.items { if let sub = item.submenu { update(sub) } }
+    /// Whether `item` can act on `view`'s tab, asking whoever would handle its action there.
+    ///
+    /// Not `NSMenu.update()`: menus validate along the *key window's* responder chain, so with
+    /// no key window (Lite in the background, driven by `lite send-keys`) every command was
+    /// disabled and Return in the palette only beeped. This follows the same path as running
+    /// it: the tab's responders (view, superviews, window), then its window's delegate and
+    /// controller, then the app and its delegate.
+    private static func isEnabled(_ item: NSMenuItem, in view: TerminalView) -> Bool {
+        guard let action = item.action else { return item.isEnabled }
+        if let target = item.target { return validate(item, by: target) }
+        var candidates: [AnyObject] = []
+        var responder: NSResponder? = view
+        while let r = responder { candidates.append(r); responder = r.nextResponder }
+        if let window = view.window {
+            if let delegate = window.delegate { candidates.append(delegate) }
+            if let controller = window.windowController { candidates.append(controller) }
+        }
+        candidates.append(NSApp)
+        if let delegate = NSApp.delegate { candidates.append(delegate) }
+        guard let handler = candidates.first(where: { $0.responds(to: action) }) else { return false }
+        return validate(item, by: handler)
+    }
+
+    private static func validate(_ item: NSMenuItem, by handler: AnyObject) -> Bool {
+        if let v = handler as? NSMenuItemValidation { return v.validateMenuItem(item) }
+        if let v = handler as? NSUserInterfaceValidations { return v.validateUserInterfaceItem(item) }
+        return true
     }
 
     /// A key equivalent as menus show it: ⌃⌥⇧⌘ then the key ("⇧⌘T", "⌘↩", "⌥⌘F5").
@@ -347,7 +369,7 @@ extension TerminalView {
     func openCommandPalette() {
         guard window != nil, commandPalette == nil else { return }
         closeFind() // one panel at a time
-        let palette = CommandPalette(rows: CommandPalette.currentRows()) // before the field takes focus
+        let palette = CommandPalette(rows: CommandPalette.currentRows(for: self)) // before the field takes focus
         palette.onClose = { [weak self] in self?.closeCommandPalette() }
         palette.onRun = { [weak self] command in
             guard let self else { return }
