@@ -25,6 +25,11 @@ public final class TerminalRenderer {
     public private(set) var atlas: GlyphAtlas
     public var palette: Palette
     public var showsOverlay = false
+    /// `background-opacity`: alpha of the default background (the clear colour), 0…1.
+    public var backgroundOpacity: Double = 1
+    /// `background-opacity-cells`: coloured cell backgrounds get `backgroundOpacity` too.
+    /// The selection, find highlights and the cursor stay solid.
+    public var backgroundOpacityCells = true
 
     public var metrics: FontMetrics { atlas.fonts.metrics }
 
@@ -149,9 +154,13 @@ public final class TerminalRenderer {
         pass.colorAttachments[0].texture = target
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].storeAction = .store
+        // Premultiplied (colour × alpha): the layer composites its pixels that way, like
+        // everything the shaders write. Text drawn over a see-through pixel raises its
+        // alpha, so text stays solid.
         let bg = palette.background
-        pass.colorAttachments[0].clearColor = MTLClearColor(red: Double(bg.r) / 255, green: Double(bg.g) / 255,
-                                                            blue: Double(bg.b) / 255, alpha: 1)
+        let a = backgroundOpacity
+        pass.colorAttachments[0].clearColor = MTLClearColor(red: Double(bg.r) / 255 * a, green: Double(bg.g) / 255 * a,
+                                                            blue: Double(bg.b) / 255 * a, alpha: a)
 
         let cb = context.queue.makeCommandBuffer()!
         let enc = cb.makeRenderCommandEncoder(descriptor: pass)!
@@ -166,7 +175,7 @@ public final class TerminalRenderer {
             enc.setVertexBuffer(buffer, offset: offset, index: 0)
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: count)
         }
-        drawQuads(context.rectPipeline, rects.count, offsets[0])
+        drawQuads(context.rectReplacePipeline, rects.count, offsets[0])
         drawQuads(context.glyphPipeline, glyphs.count, offsets[1])
         drawQuads(context.rectPipeline, decorations.count, offsets[2])
         drawQuads(context.curlyPipeline, curls.count, offsets[3])
@@ -210,6 +219,8 @@ public final class TerminalRenderer {
         let finds = grid.findHighlights // by row, then column
         let findMatchBG = palette.findMatchBackground
         var findIndex = 0
+        // Alpha of plain coloured cell backgrounds (`background-opacity-cells`).
+        let cellAlpha: UInt8 = backgroundOpacityCells ? UInt8((backgroundOpacity * 255).rounded()) : 255
 
         for row in 0..<grid.rows {
             let y = origin.y + row * ch
@@ -220,13 +231,14 @@ public final class TerminalRenderer {
             let rowFinds = findIndex..<findEnd
             // Merge runs of same-coloured backgrounds into one rect.
             var runStart = 0
-            var runColor: RGB?
+            var runColor: UInt32? // packed, with alpha
 
             for col in 0..<grid.cols {
                 let cell = grid[col, row]
                 var fg = palette.resolve(cell.fg, foreground: true)
                 var bg = palette.resolve(cell.bg, foreground: false)
                 if cell.attrs.contains(.inverse) { swap(&fg, &bg) }
+                var bgAlpha = cellAlpha // highlights below stay solid
                 // Find: the current match, then other matches; the selection and cursor win.
                 if !rowFinds.isEmpty, let h = finds[rowFinds].first(where: { $0.cols.contains(col) }) {
                     if h.isCurrent {
@@ -235,19 +247,21 @@ public final class TerminalRenderer {
                     } else {
                         bg = findMatchBG
                     }
+                    bgAlpha = 255
                 }
                 if let selection, selection.contains(col: col, row: row) {
                     bg = palette.selectionBackground
                     if let sfg = palette.selectionForeground { fg = sfg }
+                    bgAlpha = 255
                 }
                 let isCursor = cursor.visible && cursor.style == .block && cursor.col == col && cursor.row == row
-                if isCursor { bg = palette.cursor; fg = palette.cursorText }
+                if isCursor { bg = palette.cursor; fg = palette.cursorText; bgAlpha = 255 }
                 if cell.attrs.contains(.dim) { fg = fg.mixed(with: bg, 0.5) }
 
                 // Background runs (the clear colour already covers default-bg cells).
-                let wanted: RGB? = bg == defaultBG ? nil : bg
+                let wanted: UInt32? = bg == defaultBG && bgAlpha == cellAlpha ? nil : bg.packed(alpha: bgAlpha)
                 if wanted != runColor {
-                    if let c = runColor { appendRect(&rects, origin.x + runStart * cw, y, (col - runStart) * cw, ch, c.packed()) }
+                    if let c = runColor { appendRect(&rects, origin.x + runStart * cw, y, (col - runStart) * cw, ch, c) }
                     runStart = col
                     runColor = wanted
                 }
@@ -282,7 +296,7 @@ public final class TerminalRenderer {
                     appendRect(&decorations, x, y + m.strikethroughY, span * cw, m.underlineThickness, fg.packed())
                 }
             }
-            if let c = runColor { appendRect(&rects, origin.x + runStart * cw, y, (grid.cols - runStart) * cw, ch, c.packed()) }
+            if let c = runColor { appendRect(&rects, origin.x + runStart * cw, y, (grid.cols - runStart) * cw, ch, c) }
         }
 
         // Non-block cursor shapes draw over the text.

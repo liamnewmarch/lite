@@ -60,6 +60,11 @@ import TOML
         #expect(c.settingValue("window-padding") == .string("1em"))
         #expect(c.settingValue("background") == .string("#000000"))
         #expect(c.settingValue("font-family") == nil)
+        c.backgroundOpacity = 0.85
+        #expect(c.settingValue("background-opacity") == .float(0.85))
+        #expect(c.settingValue("background-blur") == .boolean(true))
+        #expect(c.settingValue("background-blur-radius") == .integer(20))
+        #expect(c.settingValue("background-opacity-cells") == .boolean(true))
         #expect(ConfigOverrides.render(.string("#101010")) == "'#101010'")
         #expect(ConfigOverrides.render(.float(18)) == "18")
         #expect(ConfigOverrides.render(.array([.string("/bin/sh"), .string("-l")])) == "['/bin/sh', '-l']")

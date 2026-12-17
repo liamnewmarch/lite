@@ -13,6 +13,11 @@ public final class RenderContext {
     public let device: any MTLDevice
     public let queue: any MTLCommandQueue
     let rectPipeline: any MTLRenderPipelineState
+    /// Cell backgrounds: the same shaders with blending off, so a rect *replaces* the pixels
+    /// under it (alpha included) instead of being laid over them. That matters with a
+    /// see-through background: a 0.8-alpha rect blended over the 0.8-alpha clear colour
+    /// would come out at 0.96 alpha and tinted by it. With alpha 1 the result is the same.
+    let rectReplacePipeline: any MTLRenderPipelineState
     let glyphPipeline: any MTLRenderPipelineState
     /// Curly underlines: `RectInstance` bands, with the wave computed per pixel.
     let curlyPipeline: any MTLRenderPipelineState
@@ -57,14 +62,14 @@ public final class RenderContext {
         }
         shaderCompileMs = (ContinuousClock.now - start).milliseconds
 
-        func pipeline(_ vertex: String, _ fragment: String) throws -> any MTLRenderPipelineState {
+        func pipeline(_ vertex: String, _ fragment: String, blending: Bool = true) throws -> any MTLRenderPipelineState {
             let desc = MTLRenderPipelineDescriptor()
             desc.vertexFunction = library.makeFunction(name: vertex)
             desc.fragmentFunction = library.makeFunction(name: fragment)
             let color = desc.colorAttachments[0]!
             color.pixelFormat = Self.pixelFormat
             // Premultiplied-alpha "over" blending: out = src + dst × (1 − src.a).
-            color.isBlendingEnabled = true
+            color.isBlendingEnabled = blending
             color.sourceRGBBlendFactor = .one
             color.sourceAlphaBlendFactor = .one
             color.destinationRGBBlendFactor = .oneMinusSourceAlpha
@@ -72,6 +77,7 @@ public final class RenderContext {
             return try device.makeRenderPipelineState(descriptor: desc)
         }
         rectPipeline = try pipeline("rect_vertex", "rect_fragment")
+        rectReplacePipeline = try pipeline("rect_vertex", "rect_fragment", blending: false)
         glyphPipeline = try pipeline("glyph_vertex", "glyph_fragment")
         curlyPipeline = try pipeline("curly_vertex", "curly_fragment")
         print(String(format: "[metal] %@, shaders compiled in %.1f ms", device.name, shaderCompileMs))

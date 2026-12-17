@@ -31,6 +31,8 @@ enum Snapshot {
             let renderer = TerminalRenderer(context: context, font: config.makeFont().0, scale: scale,
                                             palette: config.palette)
             renderer.showsOverlay = args.contains("--overlay")
+            renderer.backgroundOpacity = config.backgroundOpacity
+            renderer.backgroundOpacityCells = config.backgroundOpacityCells
             let m = renderer.metrics
             let w = Int(points.width * scale), h = Int(points.height * scale)
             // Same padding as the app, under a ≈28pt title bar.

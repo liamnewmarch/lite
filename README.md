@@ -81,6 +81,10 @@ The schema ships inside Lite.app, so editors with a TOML language server (such a
 | `font-family` | Font name, e.g. `'Menlo'` | System monospaced font (SF Mono) |
 | `font-size` | Points, 4–200 | `13` |
 | `background` | Colour, `'#rrggbb'` | `'#000000'` |
+| `background-opacity` | How solid the background is: `0` (see-through) to `1` (solid). Text stays solid | `1` |
+| `background-blur` | Blur what's behind a see-through background (only shows with `background-opacity` below 1) | `true` |
+| `background-blur-radius` | How much `background-blur` blurs: `1` to `64` | `20` |
+| `background-opacity-cells` | Coloured cell backgrounds (tmux's status line, editor themes) get `background-opacity` too; `false`: only the default background | `true` |
 | `foreground` | Colour | `'#d8d8dc'` |
 | `cursor-color` | Colour | `'#e8e8ec'` |
 | `cursor-text` | Colour of text under a block cursor | `'#000000'` |

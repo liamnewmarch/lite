@@ -113,7 +113,7 @@ final class TerminalView: NSView {
         return layer
     }
 
-    override var isOpaque: Bool { true }
+    override var isOpaque: Bool { renderer.backgroundOpacity >= 1 }
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
@@ -296,6 +296,25 @@ final class TerminalView: NSView {
     var cellHeightPoints: CGFloat { CGFloat(renderer.metrics.cellHeight) / metalLayer.contentsScale }
 
     // MARK: - Rendering
+
+    /// `background-opacity` / `background-opacity-cells`. Below 1 the layer stops being
+    /// opaque: an opaque layer tells Core Animation it can skip blending it with what's
+    /// behind, and its alpha is ignored.
+    func setBackgroundOpacity(_ opacity: Double, cells: Bool) {
+        renderer.backgroundOpacity = opacity
+        renderer.backgroundOpacityCells = cells
+        metalLayer.isOpaque = opacity >= 1
+        setNeedsRender()
+    }
+
+    /// Rounds the layer's corners (0 = square). `masksToBounds` clips what the Metal
+    /// layer shows to that shape; `.continuous` is the squircle curve macOS windows use.
+    func setCornerRadius(_ radius: CGFloat) {
+        guard metalLayer.cornerRadius != radius else { return }
+        metalLayer.cornerRadius = radius
+        metalLayer.cornerCurve = .continuous
+        metalLayer.masksToBounds = radius > 0
+    }
 
     func setNeedsRender() {
         needsRender = true

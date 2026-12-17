@@ -65,6 +65,27 @@ private func messages(_ d: [Config.Diagnostic]) -> [String] { d.map(\.message) }
         #expect(messages(d).contains { $0.contains("clipboard-access") })
     }
 
+    @Test func backgroundOpacityAndBlur() {
+        #expect(Config().backgroundOpacity == 1)
+        #expect(Config().backgroundBlur)
+        #expect(Config().backgroundBlurRadius == 20)
+        #expect(Config().backgroundOpacityCells)
+        var (c, d) = parse("background-opacity = 0.8\nbackground-blur = false\nbackground-blur-radius = 30\nbackground-opacity-cells = false")
+        #expect(d.isEmpty)
+        #expect(c.backgroundOpacity == 0.8)
+        #expect(!c.backgroundBlur)
+        #expect(c.backgroundBlurRadius == 30)
+        #expect(!c.backgroundOpacityCells)
+        (c, d) = parse("background-opacity = 1.5\nbackground-blur-radius = 0")
+        #expect(c.backgroundOpacity == 1)
+        #expect(c.backgroundBlurRadius == 20)
+        #expect(messages(d) == ["`background-blur-radius`: expected a number from 1 to 64",
+                                "`background-opacity`: expected a number from 0 to 1"])
+        (c, d) = parse("background-opacity = '50%'\nbackground-blur = 20")
+        #expect(messages(d) == ["`background-blur`: expected true or false",
+                                "`background-opacity`: expected a number"])
+    }
+
     @Test func toml11MultiLineInlineTables() {
         let (c, d) = parse("""
         palette = {

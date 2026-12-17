@@ -58,7 +58,6 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.title = "Lite"
-        window.backgroundColor = config.palette.background.nsColor
         window.minSize = NSSize(width: 240, height: 120)
         window.isReleasedWhenClosed = false
 
@@ -79,6 +78,35 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
         }
 
         terminalView.onGridResize = { [weak self] g in self?.gridDidResize(g) }
+        applyBackground()
+    }
+
+    /// The window's background, opacity and blur. Solid: the window's background is the
+    /// terminal's (it shows in gaps during live resize). See-through: the window is clear
+    /// and not opaque, so only the Metal layer's own alpha decides what shows through.
+    private func applyBackground() {
+        guard let window else { return }
+        let opacity = config.backgroundOpacity
+        terminalView.setBackgroundOpacity(opacity, cells: config.backgroundOpacityCells)
+        window.isOpaque = opacity >= 1
+        window.backgroundColor = opacity >= 1 ? config.palette.background.nsColor : .clear
+        // The window server clips an opaque window to its rounded shape, but not a
+        // see-through one: the terminal's square corners showed outside the window's.
+        // So round them ourselves, except in full screen (square).
+        let fullScreen = window.styleMask.contains(.fullScreen)
+        let corner = Self.cornerRadius(of: window)
+        terminalView.setCornerRadius(opacity < 1 && !fullScreen ? corner : 0)
+        WindowBlur.apply(radius: opacity < 1 && config.backgroundBlur ? config.backgroundBlurRadius : 0,
+                         cornerRadius: fullScreen ? 0 : corner, to: window)
+        window.invalidateShadow() // a see-through window's shadow follows its pixels
+    }
+
+    /// The window's corner radius. There's no public API, so it's read from AppKit's
+    /// private `_cornerRadius` if it's there (16 on macOS 27 for this window style).
+    private static func cornerRadius(of window: NSWindow) -> CGFloat {
+        let key = "_cornerRadius"
+        guard window.responds(to: Selector(key)), let r = window.value(forKey: key) as? CGFloat, r > 0 else { return 16 }
+        return r
     }
 
     /// Content size that fits `window-width` × `window-height` cells exactly, inside the
@@ -178,14 +206,14 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
     var runningProgram: String? { session?.runningProgram }
 
     /// Applies the tab's (re)loaded profile, with its command-line overrides on top. Font,
-    /// colours, padding, key bindings and Option-as-Meta update live; scrollback size and the
+    /// colours, background opacity and blur, padding, key bindings and Option-as-Meta update live; scrollback size and the
     /// default cursor apply to new tabs.
     func apply(_ profile: Config) {
         profileConfig = profile
         let newConfig = ConfigOverrides.applied(overrides, to: profile)
         config = newConfig
         terminalView.renderer.palette = newConfig.palette
-        window?.backgroundColor = newConfig.palette.background.nsColor
+        applyBackground()
         terminalView.optionAsMeta = newConfig.optionAsMeta
         applyFontSize()
         terminalView.keyBindings = newConfig.keyBindings
@@ -354,10 +382,16 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
         Notifier.shared.tabDidFocus(tabID)
     }
 
+    /// A blurred window's flat edge has to be set again after it appears (see `WindowBlur`).
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        guard let window, window.occlusionState.contains(.visible) else { return }
+        WindowBlur.windowDidAppear(window)
+    }
+
     /// Full screen hides the title bar (and changes whether the tab bar is shown), and the
     /// tabs that aren't selected get no layout pass: re-measure the whole window.
-    func windowDidEnterFullScreen(_ notification: Notification) { remeasureTabGroup() }
-    func windowDidExitFullScreen(_ notification: Notification) { remeasureTabGroup() }
+    func windowDidEnterFullScreen(_ notification: Notification) { remeasureTabGroup(); applyBackground() }
+    func windowDidExitFullScreen(_ notification: Notification) { remeasureTabGroup(); applyBackground() }
 
     /// Every tab in this window (after View › Show/Hide Tab Bar, full screen…).
     func remeasureTabGroup() {
@@ -367,6 +401,7 @@ final class TerminalWindowController: NSWindowController, NSWindowDelegate, NSMe
 
     func windowWillClose(_ notification: Notification) {
         Notifier.shared.tabDidClose(tabID)
+        if let window { WindowBlur.forget(window) }
         session?.terminate()
         onClose?()
         // The window has already left its tab group here, so re-measure every window.

@@ -32,6 +32,15 @@ public struct Config: Sendable, Equatable {
     public var fontFamily: String?
     public var fontSize: Double = 13
     public var palette: Palette = .default
+    /// `background-opacity`: 0 (clear) … 1 (solid). Coloured cell backgrounds too, unless
+    /// `backgroundOpacityCells` is off.
+    public var backgroundOpacity: Double = 1
+    /// `background-blur`: blur what's behind a see-through window.
+    public var backgroundBlur = true
+    /// `background-blur-radius`: how much (1–64; the window server's units, as in iTerm2 and kitty).
+    public var backgroundBlurRadius: Double = 20
+    /// `background-opacity-cells`: coloured cell backgrounds get the opacity too.
+    public var backgroundOpacityCells = true
     public var optionAsMeta: OptionAsMeta = .none
     /// `clipboard-access`: OSC 52 copies are allowed, reads only with `.readWrite`.
     public var clipboardAccess: ClipboardAccess = .write
@@ -162,6 +171,18 @@ public struct Config: Sendable, Equatable {
                     if (4...200).contains(n) { fontSize = n } else { fail("expected a number between 4 and 200") }
                 }
             case "background": if let c = color(value, "") { p.background = c }
+            case "background-opacity":
+                if let n = number() {
+                    if (0...1).contains(n) { backgroundOpacity = n } else { fail("expected a number from 0 to 1") }
+                }
+            case "background-blur":
+                if let b = bool() { backgroundBlur = b }
+            case "background-blur-radius":
+                if let n = number() {
+                    if (1...64).contains(n) { backgroundBlurRadius = n } else { fail("expected a number from 1 to 64") }
+                }
+            case "background-opacity-cells":
+                if let b = bool() { backgroundOpacityCells = b }
             case "foreground": if let c = color(value, "") { p.foreground = c }
             case "cursor-color": if let c = color(value, "") { p.cursor = c }
             case "cursor-text": if let c = color(value, "") { p.cursorText = c }
